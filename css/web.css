@@ -3,26 +3,23 @@
    Hero e catálogo sem cortes no foco
    ========================================= */
 :root {
-  --bg: #050507;
+  --bg: #000000; /* Alterado para Preto Puro */
   --surface: #111216;
   --surface2: #191a20;
-  --focus: 0 0 0 3px #f20d3d, 0 0 0 7px #f20d3d2b;
+  --focus: 0 0 0 2px #ffffff, 0 0 10px rgba(255, 255, 255, 0.3); /* Focus Branco Fino */
   --content-pad: clamp(24px, 4vw, 64px);
   --card-width: clamp(142px, 10.5vw, 176px);
 }
 
 html,
 body,
-#app-root {
-  background: #050507;
-}
-
+#app-root,
 .screen {
-  background: #050507;
+  background: #000000 !important; /* Fundo do site todo preto puro */
 }
 
 .main-content {
-  background: radial-gradient(ellipse at 50% 0%, #161117 0%, #050507 58%);
+  background: #000000 !important; /* Remove o gradiente escuro antigo */
 }
 
 .page {
@@ -166,7 +163,7 @@ body,
   cursor: pointer;
   border: 2px solid transparent;
   opacity: 0.55;
-  transition: opacity 0.2s, border-color 0.2s;
+  transition: opacity 0.2s, border-color 0.2s, box-shadow 0.2s;
   flex-shrink: 0;
   padding: 0;
   background: transparent;
@@ -183,9 +180,11 @@ body,
 }
 .hero-thumb:hover { opacity: 0.85; }
 .hero-thumb.focused, .hero-thumb:focus {
-  outline: 2px solid #fff;
+  outline: none;
+  border-color: transparent;
+  box-shadow: var(--focus);
   opacity: 1;
-  transform: none; /* Evita que o card cresça e saia da tela */
+  transform: none;
 }
 
 /* Bolinhas (Dots) - APENAS NO MOBILE */
@@ -195,11 +194,11 @@ body,
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
-  display: none; /* Esconde no PC */
+  display: none;
   gap: 6px;
 }
 @media (max-width: 768px) {
-  .hero-dots { display: flex; } /* Mostra no celular */
+  .hero-dots { display: flex; }
 }
 .hero-dot {
   width: 7px;
@@ -215,7 +214,7 @@ body,
 }
 
 /* =========================================
-   CARROSSÉIS / CARDS (LINHA)
+   CARROSSÉIS / CARDS (LINHA) - EFEITO VIDRO
    ========================================= */
 .row-section {
   padding: 30px var(--content-pad) 0;
@@ -240,15 +239,17 @@ body,
 /* Card do Carrossel */
 .row-scroll .card {
   position: relative;
-  flex: 0 0 130px; /* Largura fixa e exata */
+  flex: 0 0 130px;
   width: 130px;
   border-radius: 10px;
   overflow: hidden;
-  background: #16161a;
-  border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(20, 20, 20, 0.5); /* Efeito Vidro */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.1); /* Borda fina de vidro */
   text-decoration: none;
   color: #fff;
-  transition: transform 0.2s, border-color 0.2s;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
   scroll-snap-align: start;
   padding: 0;
 }
@@ -256,15 +257,15 @@ body,
 .row-scroll .card.focused, 
 .row-scroll .card:focus {
   transform: scale(1.04);
-  border-color: rgba(229,9,20,0.3);
+  border-color: transparent;
   outline: none;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+  box-shadow: var(--focus); /* Focus branco fino */
   z-index: 5;
 }
 
 .row-scroll .card-poster {
   width: 100%;
-  aspect-ratio: 2/3; /* Proporção exata de cartaz de cinema */
+  aspect-ratio: 2/3;
   object-fit: cover;
   display: block;
   background: #0a0b0e;
@@ -273,7 +274,7 @@ body,
 .row-scroll .card:hover .card-poster { transform: scale(1.06); }
 
 .row-scroll .card-info {
-  position: absolute; /* Fica em cima da imagem na parte inferior */
+  position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
@@ -303,7 +304,7 @@ body,
 }
 
 /* =========================================
-   GRID DE CARDS (CATÁLOGO)
+   GRID DE CARDS (CATÁLOGO) - EFEITO VIDRO
    ========================================= */
 .grid-cards {
   grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr));
@@ -315,16 +316,18 @@ body,
   width: 100%;
   max-width: 176px;
   justify-self: center;
-  border: 2px solid transparent;
+  border: 1px solid rgba(255,255,255,0.1); /* Vidro */
   border-radius: 8px;
-  background: #111216;
+  background: rgba(20, 20, 20, 0.5); /* Vidro */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   overflow: hidden;
 }
 
 .grid-cards .card.focused,
 .grid-cards .card:focus {
-  border-color: #f20d3d;
-  box-shadow: var(--focus);
+  border-color: transparent;
+  box-shadow: var(--focus); /* Focus branco fino */
   transform: none;
   outline: 0;
   z-index: 5;
@@ -339,7 +342,9 @@ body,
   background: #0a0b0e;
 }
 
-/* Remove transformação de escala para manter foco sem cortes */
+/* =========================================
+   BOTÕES E ELEMENTOS GERAIS (FOCUS BRANCO)
+   ========================================= */
 .btn.focused,
 .btn:focus,
 .btn-icon.focused,
@@ -351,6 +356,9 @@ body,
 .key.focused,
 .key:focus {
   transform: none;
+  border-color: transparent !important;
+  box-shadow: var(--focus) !important;
+  outline: none !important;
 }
 
 /* =========================================
@@ -451,7 +459,7 @@ input {
 }
 
 .season-filter select:focus {
-  border-color: #f20d3d;
+  border-color: transparent;
   box-shadow: var(--focus);
 }
 
@@ -467,11 +475,13 @@ input {
   gap: 12px;
   min-width: 0;
   padding: 15px 16px;
-  background: #121116;
+  background: rgba(20, 20, 20, 0.5); /* Efeito Vidro */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid #332b35;
   border-radius: 9px;
   text-align: left;
-  transition: border-color .15s ease, background .15s ease;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
 }
 
 .episode-number {
@@ -501,10 +511,10 @@ input {
 
 .episode.focused,
 .episode:focus {
-  border-color: #f20d3d;
+  border-color: transparent;
   box-shadow: var(--focus);
   outline: 0;
-  background: #26131d;
+  background: rgba(40, 20, 30, 0.8);
 }
 
 /* =========================================
@@ -523,8 +533,10 @@ input {
 .player-top .btn-icon {
   width: 52px;
   height: 52px;
-  background: #111b;
-  border-color: #ffffff18;
+  background: rgba(20, 20, 20, 0.5); /* Efeito Vidro */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-color: rgba(255, 255, 255, 0.1);
   font-size: 24px;
 }
 
@@ -547,9 +559,11 @@ input {
   transform: translate(-50%, -50%);
   width: 96px;
   height: 96px;
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2); /* Efeito Vidro */
   border-radius: 50%;
-  background: #090909b8;
+  background: rgba(10, 10, 10, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #fff;
   display: grid;
   place-items: center;
@@ -607,7 +621,8 @@ input {
   width: 44px;
   height: 38px;
   border-radius: 4px;
-  background: #111c;
+  background: rgba(10, 10, 10, 0.6);
+  backdrop-filter: blur(8px);
   border: 1px solid #fff4;
   font-size: 14px;
 }
@@ -628,7 +643,6 @@ input {
 
 /* =========================================
    TEDFLIX PLAYER — COMPOSIÇÃO DE TV
-   Inspirada na referência aprovada
    ========================================= */
 .player-screen {
   z-index: 100;
@@ -706,10 +720,10 @@ input {
 
 .player-screen .player-top .btn-icon.focused,
 .player-screen .player-top .btn-icon:focus {
-  border-color: #ffffffaa;
+  border-color: transparent;
   border-radius: 8px;
   outline: 0;
-  box-shadow: 0 0 0 3px #ffffff30;
+  box-shadow: var(--focus);
 }
 
 .player-screen .player-heading {
@@ -750,9 +764,11 @@ input {
   height: clamp(86px, 8.2vw, 132px);
   padding: 0;
   transform: translate(-50%, -50%);
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2); /* Vidro */
   border-radius: 50%;
-  background: rgba(0, 0, 0, .54);
+  background: rgba(10, 10, 10, 0.5); /* Vidro */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #fff;
   font-size: clamp(42px, 4.2vw, 66px);
   line-height: 1;
@@ -800,9 +816,9 @@ input {
 
 .player-screen .player-inline-toggle:focus {
   outline: 0;
-  border-color: #ffffffaa;
+  border-color: transparent;
   border-radius: 8px;
-  box-shadow: 0 0 0 3px #ffffff30;
+  box-shadow: var(--focus);
 }
 
 .player-screen .player-time {
@@ -841,8 +857,8 @@ input {
 
 .player-screen .player-progress-bar.focused,
 .player-screen .player-progress-bar:focus {
-  outline: 2px solid rgba(255, 255, 255, .85);
-  outline-offset: 7px;
+  outline: 2px solid rgba(255, 255, 255, .95); /* Focus branco */
+  outline-offset: 4px;
   box-shadow: none;
 }
 
@@ -890,6 +906,21 @@ input {
 }
 
 /* =========================================
+   MODAIS, TOAST E CONFIGURAÇÕES (VIDRO)
+   ========================================= */
+.modal-box, 
+.toast,
+.config-section, 
+.config-card, 
+.config-item,
+.sidebar {
+  background: rgba(20, 20, 20, 0.6) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* =========================================
    LOADERS CENTRALIZADOS E GRANDES
    ========================================= */
 .loading-overlay {
@@ -905,8 +936,8 @@ input {
   width: 72px;
   height: 72px;
   border-width: 6px;
-  border-top-color: var(--red);
-  filter: drop-shadow(0 0 12px #e5093655);
+  border-top-color: #e50914;
+  filter: drop-shadow(0 0 12px rgba(229, 9, 20, 0.4));
 }
 
 /* Carregamento de página inteira */
