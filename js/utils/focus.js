@@ -192,9 +192,18 @@ function findNearest(direction) {
     }
   }
 
-  return best || ((direction === "up" || direction === "down")
-    ? moveSequential(direction)
-    : null);
+  /* 
+   * CORREÇÃO: Removemos o fallback para moveSequential nas direções 
+   * esquerda/direita. Se não houver nada válido naquela direção, 
+   * retornamos null e o foco simplesmente não se move (evita pular de linha).
+   */
+  if (best) return best;
+  
+  if (direction === "up" || direction === "down") {
+    return moveSequential(direction);
+  }
+  
+  return null; 
 }
 
 function leaveEditing() {
