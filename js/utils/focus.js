@@ -13,8 +13,6 @@ let enabled = true;
 let editingInput = false;
 
 function markHandled(event) {
-  // O app também possui um listener de teclado. Esta marca impede que o
-  // mesmo OK/seta seja processado duas vezes e pule elementos.
   event.__tedflixFocusHandled = true;
 }
 
@@ -67,7 +65,6 @@ function clearVisualFocus(el) {
   markFieldWrapper(el, false);
 }
 
-/** Define apenas o foco visual. Inputs não recebem focus() aqui. */
 export function focusElement(el, scroll = true) {
   if (!el || !isVisible(el)) return;
 
@@ -83,7 +80,6 @@ export function focusElement(el, scroll = true) {
   el.classList.add("focused");
   markFieldWrapper(el, true);
 
-  // Botões e cards podem ter foco nativo. Inputs só o recebem após OK.
   if (!isInput(el)) {
     try { el.focus({ preventScroll: true }); } catch (_) {
       try { el.focus(); } catch (__) {}
@@ -146,8 +142,6 @@ function findNearest(direction) {
     return focusables[0] || null;
   }
 
-  // Formulários de autenticação são lineares de propósito: nunca pulam
-  // e-mail, senha, confirmação ou botões, independentemente do texto.
   const inLinearForm = currentFocus.closest?.(".auth-form, .auth-wrap, .modal, #screen-auth");
   if (inLinearForm && (direction === "up" || direction === "down")) {
     return moveSequential(direction);
@@ -165,11 +159,13 @@ function findNearest(direction) {
     let secondary = 0;
 
     if (direction === "left") {
-      valid = rect.right <= current.left + 12;
+      // ✅ REGRA NOVA: Só aceita se estiver na mesma linha (evita pular pra baixo)
+      valid = rect.right <= current.left + 12 && (current.bottom > rect.top + 10 && current.top < rect.bottom - 10);
       primary = current.x - rect.x;
       secondary = Math.abs(rect.y - current.y);
     } else if (direction === "right") {
-      valid = rect.left >= current.right - 12;
+      // ✅ REGRA NOVA: Só aceita se estiver na mesma linha (evita pular pra baixo)
+      valid = rect.left >= current.right - 12 && (current.bottom > rect.top + 10 && current.top < rect.bottom - 10);
       primary = rect.x - current.x;
       secondary = Math.abs(rect.y - current.y);
     } else if (direction === "up") {
@@ -192,11 +188,6 @@ function findNearest(direction) {
     }
   }
 
-  /* 
-   * CORREÇÃO: Removemos o fallback para moveSequential nas direções 
-   * esquerda/direita. Se não houver nada válido naquela direção, 
-   * retornamos null e o foco simplesmente não se move (evita pular de linha).
-   */
   if (best) return best;
   
   if (direction === "up" || direction === "down") {
@@ -232,7 +223,6 @@ export function activate() {
   if (isInput(el)) {
     editingInput = true;
     try {
-      // Deve acontecer diretamente no OK para o Tizen abrir o IME nativo.
       el.focus();
       const length = (el.value || "").length;
       el.setSelectionRange(length, length);
@@ -278,7 +268,6 @@ export function handleKey(event) {
       markHandled(event);
       return true;
     }
-    // Letras e números devem chegar ao IME sem intervenção.
     return false;
   }
 
@@ -309,8 +298,6 @@ export function handleKey(event) {
 
 export function initFocusSystem() {
   document.addEventListener("keydown", (event) => {
-    // Player e canais possuem regras próprias de BACK/seek/OK no app.js.
-    // Não os capturamos aqui para não bloquear esses controles específicos.
     const specialScreen = document.querySelector(
       "#screen-player.active, #screen-canal.active, #screen-canal-fs.active"
     );
