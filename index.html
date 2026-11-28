@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script>
+    if (screen.width < 1100) document.querySelector('meta[name=viewport]').content = "width=1280"
+  </script>
+  <link rel="icon" href="assets/logo/tedflix_icon.png">
+  <title>TEDFLIX</title>
+  <link rel="stylesheet" href="css/tv.css">
+  <link rel="stylesheet" href="css/web.css">
+</head>
+<body>
+  <div id="app-root">
+
+    <!-- SPLASH -->
+    <div id="splash" class="screen active splash-screen">
+      <img src="assets/logo/tedflix_logo.png" class="splash-logo" alt="TEDFLIX">
+      <div class="splash-loader"></div>
+    </div>
+
+    <!-- TRANSITION -->
+    <div id="screen-transition" class="screen transition-screen">
+      <video id="transition-video" class="transition-video" muted playsinline preload="auto">
+        <source src="assets/video/tedflix-intro.mp4" type="video/mp4">
+      </video>
+      <div class="transition-loader"></div>
+    </div>
+
+    <!-- AUTH -->
+    <div id="screen-auth" class="screen">
+      <div class="auth-wrap">
+        <img src="assets/logo/tedflix_logo.png" class="auth-logo" alt="TEDFLIX">
+        <h1 id="auth-title">Entrar</h1>
+
+        <div id="auth-form-login" class="auth-form">
+          <div class="field">
+            <span>✉</span>
+            <input id="login-email" class="tv-input" type="email" placeholder="E-mail" data-focusable>
+          </div>
+          <div class="field">
+            <span>●</span>
+            <input id="login-password" class="tv-input" type="password" placeholder="Senha" data-focusable>
+          </div>
+          <button id="btn-login" class="btn btn-primary" data-focusable>Entrar</button>
+          <button id="btn-forgot" class="btn btn-ghost" data-focusable>Esqueci minha senha</button>
+          <button id="btn-goto-register" class="btn btn-ghost" data-focusable>Criar conta</button>
+        </div>
+
+        <div id="auth-form-register" class="auth-form hidden">
+          <div class="field">
+            <span>●</span>
+            <input id="reg-name" class="tv-input" placeholder="Nome" data-focusable>
+          </div>
+          <div class="field">
+            <span>✉</span>
+            <input id="reg-email" class="tv-input" type="email" placeholder="E-mail" data-focusable>
+          </div>
+          <div class="field">
+            <span>●</span>
+            <input id="reg-password" class="tv-input" type="password" placeholder="Senha (mín. 6 caracteres)" data-focusable>
+          </div>
+          <div class="field">
+            <span>●</span>
+            <input id="reg-password2" class="tv-input" type="password" placeholder="Confirmar senha" data-focusable>
+          </div>
+          <button id="btn-register" class="btn btn-primary" data-focusable>Criar conta</button>
+          <button id="btn-goto-login" class="btn btn-ghost" data-focusable>Já tenho conta</button>
+        </div>
+
+        <div id="auth-form-forgot" class="auth-form hidden">
+          <p class="auth-hint">Informe o e-mail da sua conta.</p>
+          <div class="field">
+            <span>✉</span>
+            <input id="forgot-email" class="tv-input" type="email" placeholder="E-mail" data-focusable>
+          </div>
+          <button id="btn-forgot-send" class="btn btn-primary" data-focusable>Enviar</button>
+          <button id="btn-forgot-back" class="btn btn-ghost" data-focusable>Voltar</button>
+        </div>
+
+        <p id="auth-error" class="auth-error"></p>
+        <p id="auth-success" class="auth-success"></p>
+      </div>
+    </div>
+
+    <!-- PROFILES -->
+    <div id="screen-profiles" class="screen">
+      <div class="profiles-wrap">
+        <h1>Quem está assistindo?</h1>
+        <p class="profiles-sub">Escolha seu perfil para continuar.</p>
+        <div id="profiles-grid" class="profiles-grid"></div>
+        <button id="btn-add-profile" class="btn btn-secondary" data-focusable>＋ Adicionar perfil</button>
+      </div>
+    </div>
+
+    <!-- MAIN -->
+    <div id="screen-main" class="screen">
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-brand">
+          <img src="assets/logo/tedflix_logo.png" alt="TEDFLIX">
+        </div>
+        <nav class="sidebar-nav">
+          <button class="nav-item active" data-page="home" data-focusable>
+            <span class="nav-icon">⌂</span><span class="nav-label">Home</span>
+          </button>
+          <button class="nav-item" data-page="buscar" data-focusable>
+            <span class="nav-icon">⌕</span><span class="nav-label">Buscar</span>
+          </button>
+          <button class="nav-item" data-page="filmes" data-focusable>
+            <span class="nav-icon">▣</span><span class="nav-label">Filmes</span>
+          </button>
+          <button class="nav-item" data-page="series" data-focusable>
+            <span class="nav-icon">▤</span><span class="nav-label">Séries</span>
+          </button>
+          <button class="nav-item" data-page="categorias" data-focusable>
+            <span class="nav-icon">▦</span><span class="nav-label">Categorias</span>
+          </button>
+          <button class="nav-item" data-page="pluto" data-focusable>
+            <span class="nav-icon">◉</span><span class="nav-label">Pluto TV</span>
+          </button>
+          <button class="nav-item" data-page="canais" data-focusable>
+            <span class="nav-icon">▣</span><span class="nav-label">Canais</span>
+          </button>
+          <button class="nav-item" data-page="config" data-focusable>
+            <span class="nav-icon">⚙</span><span class="nav-label">Configurações</span>
+          </button>
+        </nav>
+        <div class="sidebar-footer">TEDFLIX <small>TV</small></div>
+      </aside>
+      <main id="main-content" class="main-content"></main>
+    </div>
+
+
+    
+   <!-- PLAYER -->
+<div id="screen-player" class="screen player-screen">
+
+  <!-- Vídeo -->
+  <div id="avplay-container" class="avplay-container"></div>
+
+  <!-- Interface do player -->
+  <div id="player-ui" class="player-ui">
+
+    <!-- TOPO: VOLTAR + TÍTULO -->
+    <div class="player-top">
+
+      <button
+        id="player-back"
+        type="button"
+        class="btn-icon"
+        data-focusable
+        aria-label="Voltar">
+        ‹
+      </button>
+
+      <div class="player-heading">
+        <h2 id="player-title" class="player-title"></h2>
+        <p id="player-subtitle" class="player-subtitle"></p>
+      </div>
+
+    </div>
+
+    <!-- CONTROLE CENTRAL -->
+    <button
+      id="player-center-hint"
+      type="button"
+      class="player-center-hint"
+      aria-label="Reproduzir ou pausar">
+
+      <span id="player-hint-icon">Ⅱ</span>
+
+    </button>
+
+    <!-- CONTROLES INFERIORES -->
+    <div class="player-bottom">
+
+      <!-- PLAY / PAUSE -->
+      <button
+        id="player-playpause"
+        type="button"
+        class="player-inline-toggle"
+        aria-label="Pausar"
+        data-focusable>
+        Ⅱ
+      </button>
+
+      <!-- TEMPO -->
+      <div class="player-time" aria-live="off">
+        <span id="player-time-cur">0:00</span>
+        <span class="player-time-separator">/</span>
+        <span id="player-time-dur">0:00</span>
+      </div>
+
+      <!-- BARRA DE PROGRESSO -->
+      <div
+        id="player-progress-bar"
+        class="player-progress-bar"
+        data-focusable
+        role="slider"
+        tabindex="0"
+        aria-label="Posição do vídeo"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0">
+        <div
+          id="player-progress-fill"
+          class="player-progress-fill">
+        </div>
+        <div
+          id="player-progress-knob"
+          class="player-progress-knob">
+        </div>
+      </div>
+      
+      <!-- TELA CHEIA -->
+      <button
+        id="player-fullscreen"
+        type="button"
+        class="player-fullscreen"
+        data-focusable
+        aria-label="Tela cheia">
+        ⛶
+      </button>
+    </div>
+  </div>
+</div>
+    
+    <!-- CANAL -->
+    <div id="screen-canal" class="screen canal-screen">
+      <div class="canal-header">
+        <button id="canal-back" class="btn btn-ghost" data-focusable>← Voltar</button>
+        <div class="canal-header-info">
+          <img id="canal-logo" class="canal-logo">
+          <div>
+            <h1 id="canal-title">Canal</h1>
+            <span id="canal-epg"></span>
+          </div>
+        </div>
+        <button id="canal-fullscreen" class="btn btn-primary" data-focusable>⛶ Tela cheia</button>
+      </div>
+      <div class="canal-player-box">
+        <div class="canal-player-wrap">
+          <iframe id="canal-iframe" class="canal-iframe" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+          <div class="canal-iframe-shield"></div>
+          <div id="canal-loading" class="canal-loading">
+            <div class="spinner"></div>
+            <p>Carregando transmissão…</p>
+          </div>
+          <div id="canal-error" class="canal-error hidden">
+            <p id="canal-error-msg"></p>
+            <button id="canal-retry" class="btn btn-secondary" data-focusable>Tentar próximo servidor</button>
+          </div>
+        </div>
+        <div id="canal-servers" class="canal-servers"></div>
+      </div>
+    </div>
+
+    <!-- CANAL FULLSCREEN -->
+    <div id="screen-canal-fs" class="screen canal-fs-screen">
+      <button id="canal-fs-back" class="canal-fs-back" data-focusable>←</button>
+      <iframe id="canal-fs-iframe" class="canal-fs-iframe" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+    </div>
+
+    <!-- TOAST / MODAL -->
+    <div id="toast" class="toast"></div>
+    <div id="modal" class="modal hidden">
+      <div class="modal-box">
+        <h3 id="modal-title"></h3>
+        <div id="modal-body"></div>
+        <div id="modal-actions" class="modal-actions"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1362 @@
+import { KEYS, CATEGORIAS, avatarUrl, AVATAR_SEEDS, AVATAR_STYLE } from "./config.js";
+import * as Auth from "./api/auth.js";
+import * as Content from "./api/content.js";
+import * as Pluto from "./api/pluto.js";
+import * as Canais from "./api/canais.js";
+import * as Focus from "./utils/focus.js";
+import * as Player from "./utils/player.js";
+
+const $ = id => document.getElementById(id);
+
+const state = {
+  page: "home",
+  previousPage: "home",
+  history: [],
+  favorites: [],
+  account: null,
+  subscription: null,
+  carouselTimer: null,
+  carousel: [],
+  carouselIndex: 0,
+  search: "",
+  searchResults: [],
+  catalog: {
+    filmes: { page: 0, items: [], total: 0, loading: false, hasMore: true },
+    series: { page: 0, items: [], total: 0, loading: false, hasMore: true }
+  }
+};
+
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "\"": "&quot;",
+  "'": "&#39;"
+}[c]));
+
+/* =========================================
+   UTILITÁRIOS DE TELA / NAVEGAÇÃO
+   ========================================= */
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(x => x.classList.remove("active"));
+  $(id)?.classList.add("active");
+}
+
+function toast(msg, ms = 3000) {
+  const t = $("toast");
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+function loader() {
+  return '<div class="loading-overlay"><div class="spinner"></div></div>';
+}
+
+function img(url) {
+  return Content.imageUrl(url);
+}
+
+function extractList(v) {
+  return Array.isArray(v)
+    ? v
+    : (v?.data || v?.items || v?.results || v?.favorites || v?.history || v?.profiles || v?.favoritos || []);
+}
+
+function contentId(item) {
+  return String(
+    item?.contentId || item?.url || item?.link || item?.pageUrl || item?.id || item?.slug || ""
+  ).trim();
+}
+
+function contentType(item) {
+  return item?.type === "serie" || item?.contentType === "series" ? "series" : "movie";
+}
+
+function normalizeRecord(item = {}) {
+  return {
+    ...item,
+    url: item.url || item.contentId || item.slug,
+    poster: item.poster || item.thumb || item.imagem || item.cover,
+    type: item.type || (item.contentType === "series" ? "serie" : "filme")
+  };
+}
+
+async function hydrateHistory(rows, profileId) {
+  return Promise.all(rows.map(async row => {
+    try {
+      const r = await Auth.getProgress(profileId, contentId(row));
+      return normalizeRecord({ ...row, ...(r?.progress || r?.data || {}) });
+    } catch (_) {
+      return normalizeRecord(row);
+    }
+  }));
+}
+
+/* ✅ CORRIGIDO: agora aguarda o next() antes de resolver a Promise */
+function runTransition(next) {
+  return new Promise(resolve => {
+    const screen = $("screen-transition");
+    const video = $("transition-video");
+
+    if (!screen || !video) {
+      Promise.resolve()
+        .then(next)
+        .catch(() => {})
+        .finally(resolve);
+      return;
+    }
+
+    screen.classList.add("active");
+    let done = false;
+
+    const finish = async () => {
+      if (done) return;
+      done = true;
+      video.pause();
+      video.currentTime = 0;
+      screen.classList.remove("active");
+      try {
+        await next();
+      } catch (_) { /* ignora erros do next para não travar a transição */ }
+      resolve();
+    };
+
+    video.onended = finish;
+    video.onerror = finish;
+    video.play().catch(finish);
+    setTimeout(finish, Math.max(3000, ((video.duration || 4) + .5) * 1000));
+  });
+}
+
+function setNav(page) {
+  document.querySelectorAll(".nav-item").forEach(b =>
+    b.classList.toggle("active", b.dataset.page === page)
+  );
+}
+
+function focusFirst(root) {
+  setTimeout(() => Focus.focusFirst(root), 80);
+}
+
+/* =========================================
+   AUTENTICAÇÃO
+   ========================================= */
+function showAuthForm(which) {
+  ["login", "register", "forgot"].forEach(x =>
+    $(`auth-form-${x}`)?.classList.toggle("hidden", x !== which)
+  );
+  $("auth-title").textContent = {
+    login: "Entrar",
+    register: "Criar conta",
+    forgot: "Recuperar senha"
+  }[which];
+  $("auth-error").textContent = "";
+  $("auth-success").textContent = "";
+  focusFirst($("screen-auth"));
+}
+
+function authError(msg) {
+  $("auth-error").textContent = msg;
+  $("auth-success").textContent = "";
+}
+
+async function login() {
+  const email = $("login-email").value.trim();
+  const password = $("login-password").value;
+  if (!email || !password) return authError("Preencha e-mail e senha.");
+  try {
+    const r = await Auth.login(email, password);
+    await runTransition(() => goProfiles(r.profiles));
+  } catch (e) {
+    authError(e.message || "Falha no login.");
+  }
+}
+
+async function register() {
+  const name = $("reg-name").value.trim();
+  const email = $("reg-email").value.trim();
+  const password = $("reg-password").value;
+  const password2 = $("reg-password2").value;
+  if (!name || !email) return authError("Preencha nome e e-mail.");
+  if (password.length < 6) return authError("A senha deve ter pelo menos 6 caracteres.");
+  if (password !== password2) return authError("As senhas não conferem.");
+  try {
+    const r = await Auth.register({ name, email, password });
+    await runTransition(() => goProfiles(r.profiles));
+  } catch (e) {
+    authError(e.message || "Falha no cadastro.");
+  }
+}
+
+async function forgot() {
+  try {
+    await Auth.forgotPassword($("forgot-email").value.trim());
+  } catch (_) { /* ignora */ }
+  $("auth-success").textContent = "Se o e-mail estiver cadastrado, você receberá instruções.";
+}
+
+/* =========================================
+   PERFIS
+   ========================================= */
+async function goProfiles(initial) {
+  showScreen("screen-profiles");
+  const g = $("profiles-grid");
+  g.innerHTML = loader();
+  try {
+    const r = initial?.length ? { profiles: initial } : await Auth.listProfiles();
+    const list = extractList(r);
+    g.innerHTML = "";
+    list.forEach(p => {
+      const b = document.createElement("button");
+      b.className = "profile-card";
+      b.dataset.focusable = "";
+      b.innerHTML = `
+        <img class="profile-avatar"
+             src="${esc(p.avatar?.url || avatarUrl(p.avatar?.seed || p.avatarSeed || "tedflix-avatar-01"))}"
+             onerror="this.src='${esc(avatarUrl(p.avatar?.seed || p.avatarSeed || "tedflix-avatar-01"))}'">
+        <span class="profile-name">${esc(p.name || "Perfil")}</span>`;
+      b.onclick = () => selectProfile(p);
+      g.appendChild(b);
+    });
+    if (!list.length) g.innerHTML = '<p class="empty-state">Nenhum perfil criado.</p>';
+    focusFirst($("screen-profiles"));
+  } catch (e) {
+    g.innerHTML = `<p class="empty-state">${esc(e.message)}</p>`;
+  }
+}
+
+async function selectProfile(p) {
+  try {
+    const selected = await Auth.selectProfile(p.id);
+    Auth.setActiveProfile(selected.selectedProfile || p);
+    const [fav, hist, sub] = await Promise.all([
+      Auth.getFavorites(p.id).catch(() => []),
+      Auth.getHistory(p.id).catch(() => []),
+      Auth.getSubscription().catch(() => null)
+    ]);
+    state.favorites = extractList(fav).map(normalizeRecord);
+    state.history = await hydrateHistory(extractList(hist), p.id);
+
+    /* ✅ CORRIGIDO: getSession() pode ser null */
+    const session = Auth.getSession() || {};
+    state.account = session.user;
+    state.subscription = sub?.subscription || sub || session.subscription;
+
+    await runTransition(openMain);
+  } catch (e) {
+    toast(e.message || "Não foi possível selecionar o perfil");
+  }
+}
+
+function openMain() {
+  showScreen("screen-main");
+  navigate("home");
+}
+
+/* =========================================
+   NAVEGAÇÃO ENTRE PÁGINAS
+   ========================================= */
+function navigate(page) {
+  clearInterval(state.carouselTimer);
+  state.previousPage = state.page;
+  state.page = page;
+  setNav(page);
+  const main = $("main-content");
+  main.innerHTML = loader();
+  if (page === "home") renderHome(main);
+  else if (page === "buscar") renderSearch(main);
+  else if (page === "filmes") renderCatalog(main, "filmes");
+  else if (page === "series") renderCatalog(main, "series");
+  else if (page === "categorias") renderCategorias(main);
+  else if (page === "favoritos") renderFavorites(main);
+  else if (page === "pluto") renderPluto(main);
+  else if (page === "canais") renderCanais(main);
+  else if (page === "config") renderConfig(main);
+}
+
+/* =========================================
+   HELPERS DE LISTAS / CARDS
+   ========================================= */
+function section(title, id) {
+  const s = document.createElement("section");
+  s.className = "row-section";
+  s.innerHTML = `<h2 class="row-title">${esc(title)}</h2><div id="${id}" class="row-scroll"></div>`;
+  return s;
+}
+
+function makeCard(item, click) {
+  const b = document.createElement("button");
+  b.className = "card";
+  b.dataset.focusable = "";
+  const id = contentId(item);
+  const fav = state.favorites.some(x => contentId(x) === id);
+  const hist = state.history.find(x => contentId(x) === id);
+  const pct = hist?.durationSeconds
+    ? Math.min(100, Math.round(Number(hist.positionSeconds || 0) / Number(hist.durationSeconds) * 100))
+    : 0;
+
+  b.innerHTML = `
+    <img class="card-poster" src="${esc(img(item.poster || item.cover || item.thumb))}" onerror="this.style.opacity=.15">
+    ${pct ? `<div class="progress-track"><span style="width:${pct}%"></span></div>` : ""}
+    <div class="card-info">
+      <div class="card-title">${esc(item.title || item.titulo || "Sem título")}</div>
+      <div class="card-meta">
+        ${fav ? "♥ " : ""}${esc(item.year || item.type || item.contentType || "")}
+        ${item.imdb ? ` · ★ ${esc(item.imdb)}` : ""}
+        ${pct ? ` · ${pct}%` : ""}
+      </div>
+    </div>`;
+  b.onclick = () => click(item);
+  return b;
+}
+
+function fillRow(id, items) {
+  const r = $(id);
+  if (!r) return;
+  items.slice(0, 18).forEach(x => r.appendChild(makeCard(x, openDetail)));
+}
+
+/* ✅ CORRIGIDO: bindAutoLoad agora só registra listeners uma vez por grid
+   e sempre usa a versão mais recente do loadNext (evita acúmulo). */
+function bindAutoLoad(grid, loadNext) {
+  if (!grid) return;
+
+  // Atualiza sempre a referência mais recente
+  grid._autoLoadNext = loadNext;
+
+  // Se já foi vinculado a este grid, não adiciona listeners de novo
+  if (grid._autoLoadBound) return;
+  grid._autoLoadBound = true;
+
+  const checkLastRow = (event) => {
+    const card = event.target.closest?.(".card");
+    if (!card || !grid.contains(card)) return;
+
+    const cards = [...grid.querySelectorAll(".card")];
+    if (!cards.length) return;
+
+    const lastRowTop = Math.max(...cards.map(item => item.offsetTop));
+    if (card.offsetTop >= lastRowTop - 3) {
+      grid._autoLoadNext?.();
+    }
+  };
+
+  grid.addEventListener("focusin", checkLastRow);
+  grid.addEventListener("pointerover", checkLastRow);
+}
+
+/* =========================================
+   FAVORITOS
+   ========================================= */
+async function renderFavorites(main) {
+  const p = document.createElement("div");
+  p.className = "page";
+  p.innerHTML = `
+    <div class="page-heading">
+      <div><h1>Meus favoritos</h1><p>Filmes, séries e episódios salvos no seu perfil</p></div>
+      <button id="favorites-refresh" class="btn btn-secondary" data-focusable>Atualizar</button>
+    </div>
+    <div id="favorites-grid" class="grid-cards">${loader()}</div>`;
+  main.innerHTML = "";
+  main.appendChild(p);
+  try {
+    const r = await Auth.getFavorites();
+    const items = extractList(r).map(normalizeRecord);
+    state.favorites = items;
+    const g = $("favorites-grid");
+    g.innerHTML = "";
+    if (!items.length) {
+      g.innerHTML = '<div class="favorites-empty">Você ainda não adicionou favoritos.</div>';
+    } else {
+      items.forEach(x => g.appendChild(makeCard(x, openDetail)));
+    }
+    $("favorites-refresh").onclick = () => renderFavorites(main);
+    focusFirst(p);
+  } catch (e) {
+    $("favorites-grid").innerHTML = `<div class="empty-state">${esc(e.message || "Não foi possível carregar favoritos")}</div>`;
+    focusFirst(p);
+  }
+}
+
+/* =========================================
+   HOME (HERO + CARROSSÉIS)
+   ========================================= */
+async function renderHome(main) {
+  const page = document.createElement("div");
+  page.className = "page";
+  page.innerHTML = `
+    <section id="hero" class="hero" tabindex="0" data-focusable>
+      <div id="hero-bg" class="hero-bg"></div>
+      <div class="hero-shade"></div>
+      <div class="hero-content">
+        <span id="hero-kicker" class="hero-kicker">TEDFLIX ORIGINAL</span>
+        <h1 id="hero-title" class="hero-title">Carregando…</h1>
+        <p id="hero-desc" class="hero-desc"></p>
+        <button id="hero-play" class="btn btn-primary hero-play" data-focusable>▶ Assistir agora</button>
+      </div>
+      <div id="hero-dots" class="hero-dots"></div>
+      <div id="hero-thumbs" class="hero-thumbs" aria-label="Selecionar destaque"></div>
+    </section>
+    <div id="home-rows"></div>`;
+  main.innerHTML = "";
+  main.appendChild(page);
+
+  const rows = $("home-rows");
+  if (state.history.length) rows.appendChild(section("Continuar assistindo", "home-continue"));
+  if (state.favorites.length) rows.appendChild(section("Meus favoritos", "home-favorites"));
+  ["Filmes", "Séries", "Lançamentos", "Novos filmes"].forEach((t, i) =>
+    rows.appendChild(section(t, ["home-filmes", "home-series", "home-destaques", "home-novos"][i]))
+  );
+
+  fillRow("home-continue", state.history);
+  fillRow("home-favorites", state.favorites);
+
+  try {
+    const [car, filmes, series, dest, novos] = await Promise.all([
+      Content.getCarrosel(),
+      Content.getHomeFilmes(),
+      Content.getHomeSeries(),
+      Content.getDestaques(),
+      Content.getFilmesNovos()
+    ]);
+    state.carousel = car;
+    state.carouselIndex = 0;
+    renderHero();
+    fillRow("home-filmes", filmes);
+    fillRow("home-series", series);
+    fillRow("home-destaques", dest);
+    fillRow("home-novos", novos);
+    focusFirst(page);
+  } catch (e) {
+    $("hero-title").textContent = "TEDFLIX";
+    $("hero-desc").textContent = "Não foi possível carregar o catálogo agora.";
+    focusFirst(page);
+  }
+}
+
+function renderHero() {
+  const x = state.carousel[state.carouselIndex];
+  if (!x) return;
+  const hero = $("hero");
+
+  // ✅ EFEITO ZOOM OUT ADICIONADO AQUI
+  const bg = $("hero-bg");
+  bg.style.backgroundImage = `url("${esc(img(x.backdrop || x.banner || x.poster))}")`;
+  
+  bg.classList.remove("animating");
+  void bg.offsetWidth; // Força o navegador a reiniciar a animação
+  bg.classList.add("animating");
+  // ----------------------------
+
+  $("hero-kicker").textContent = `${x.type === "serie" ? "SÉRIE" : "FILME"}${x.year ? ` · ${x.year}` : ""}`;
+  $("hero-title").textContent = x.title || "TEDFLIX";
+  $("hero-desc").textContent = x.overview || "Escolha um título para assistir.";
+  $("hero-play").onclick = () => openDetail(x);
+
+  const dots = $("hero-dots");
+  dots.innerHTML = state.carousel
+    .map((_, i) => `<span class="hero-dot ${i === state.carouselIndex ? "active" : ""}"></span>`)
+    .join("");
+
+  const thumbs = $("hero-thumbs");
+  thumbs.innerHTML = "";
+  state.carousel.slice(0, 10).forEach((item, i) => {
+    const b = document.createElement("button");
+    b.className = `hero-thumb ${i === state.carouselIndex ? "active" : ""}`;
+    b.dataset.focusable = "";
+    b.setAttribute("aria-label", `Selecionar ${item.title || "destaque"}`);
+    b.innerHTML = `<img src="${esc(img(item.poster || item.cover || item.backdrop))}" alt="">`;
+    b.onclick = () => {
+      state.carouselIndex = i;
+      renderHero();
+      Focus.focusElement(document.querySelectorAll("#hero-thumbs .hero-thumb")[i]);
+    };
+    thumbs.appendChild(b);
+  });
+
+  hero.onclick = event => {
+    if (event.target.closest("button")) return;
+    openDetail(x);
+  };
+  startCarousel();
+}
+
+function startCarousel() {
+  clearInterval(state.carouselTimer);
+  if (state.carousel.length < 2) return;
+  state.carouselTimer = setInterval(() => {
+    state.carouselIndex = (state.carouselIndex + 1) % state.carousel.length;
+    renderHero();
+  }, 6500);
+}
+
+/* =========================================
+   CATÁLOGO (FILMES / SÉRIES)
+   ========================================= */
+function renderCatalog(main, type, { items = state.catalog[type].items, append = false } = {}) {
+  const c = state.catalog[type];
+  const page = document.createElement("div");
+  page.className = `page catalog-page catalog-${type}`;
+  page.innerHTML = `
+    <div class="page-heading">
+      <div>
+        <span class="page-eyebrow">CATÁLOGO TEDFLIX</span>
+        <h1>${type === "filmes" ? "Filmes" : "Séries"}</h1>
+        <p id="catalog-count">${c.total ? `${c.total} títulos` : "Catálogo completo"}</p>
+      </div>
+    </div>
+    ${type === "series"
+      ? '<div class="catalog-toolbar"><span>Explore por título</span><span class="catalog-note">Episódios organizados dentro de cada série</span></div>'
+      : ""}
+    <div id="catalog-grid" class="grid-cards">${append ? "" : loader()}</div>
+    <div id="catalog-loader"></div>`;
+  main.innerHTML = "";
+  main.appendChild(page);
+
+  const grid = $("catalog-grid");
+  if (append) {
+    [...new Map(items.map(x => [contentId(x), x])).values()]
+      .forEach(x => grid.appendChild(makeCard(x, openDetail)));
+    return;
+  }
+  loadCatalogPage(type, 1, page).then(() => focusFirst(page));
+}
+
+async function loadCatalogPage(type, pageNo, root) {
+  const c = state.catalog[type];
+
+  if (c.loading) return;
+  if (pageNo > 1 && !c.hasMore) return;
+
+  c.loading = true;
+
+  if (pageNo === 1) {
+    c.items = [];
+    c.page = 0;
+    c.total = 0;
+    c.hasMore = true;
+  }
+
+  const grid = root.querySelector("#catalog-grid");
+  const target = pageNo === 1
+    ? grid
+    : root.querySelector("#catalog-loader");
+
+  if (pageNo > 1) target.innerHTML = loader();
+
+  try {
+    const r = type === "filmes"
+      ? await Content.getFilmes({ page: pageNo, limit: 200 })
+      : await Content.getSeries({ page: pageNo, limit: 200 });
+
+    const received = Array.isArray(r.items) ? r.items : [];
+    const existing = new Set(c.items.map(contentId));
+
+    const unique = received.filter(item => {
+      const key = contentId(item);
+      if (!key || existing.has(key)) return false;
+      existing.add(key);
+      return true;
+    });
+
+    if (pageNo === 1) grid.innerHTML = "";
+
+    unique.forEach(item => {
+      grid.appendChild(makeCard(item, openDetail));
+    });
+
+    c.page = pageNo;
+    c.items.push(...unique);
+    c.total = r.total;
+
+    c.hasMore =
+      received.length >= 200 &&
+      (r.total === 0 || c.items.length < r.total);
+
+    root.querySelector("#catalog-count").textContent =
+      r.total
+        ? `${c.items.length} de ${r.total} títulos`
+        : `${c.items.length} títulos carregados`;
+
+    target.innerHTML = "";
+
+    if (c.hasMore) {
+      const loadNext = () => {
+        if (!c.loading && c.hasMore) {
+          loadCatalogPage(type, c.page + 1, root);
+        }
+      };
+
+      const more = document.createElement("button");
+      more.className = "btn btn-secondary catalog-more";
+      more.dataset.focusable = "";
+      more.textContent = "Carregar mais 200";
+      /* ✅ CORRIGIDO: removido more.onfocus (evita dupla chamada com bindAutoLoad) */
+      more.onclick = loadNext;
+
+      target.appendChild(more);
+
+      bindAutoLoad(grid, loadNext);
+    }
+
+    Focus.refreshFocusables();
+
+  } catch (e) {
+    if (pageNo === 1) {
+      grid.innerHTML =
+        `<div class="empty-state">${esc(e.message || "Falha ao carregar catálogo")}</div>`;
+    } else {
+      toast("Não foi possível carregar mais títulos");
+    }
+  } finally {
+    c.loading = false;
+  }
+}
+
+
+/* =========================================
+   CATEGORIAS
+   ========================================= */
+function renderCategorias(main) {
+  const p = document.createElement("div");
+  p.className = "page";
+  p.innerHTML = `
+    <div class="page-heading">
+      <div><h1>Categorias ›</h1><p>Escolha um gênero</p></div>
+      <button id="cat-search" class="btn btn-secondary" data-focusable>⌕ Buscar</button>
+    </div>
+    <div id="category-grid" class="category-grid"></div>`;
+  main.innerHTML = "";
+  main.appendChild(p);
+
+  const icons = ["🎬", "✦", "☠", "☁", "♥", "▣", "🚀", "♢", "♛", "♞", "◉", "✣", "◈", "♟", "◌", "♫", "▦", "⚽", "◆", "◒", "♢", "☄", "♨"];
+  CATEGORIAS.forEach((cat, i) => {
+    const b = document.createElement("button");
+    b.className = "category-tile";
+    b.dataset.focusable = "";
+    b.innerHTML = `<span class="cat-icon">${icons[i % icons.length]}</span><span>${esc(cat.label)}</span>`;
+    b.onclick = () => openCategory(cat);
+    $("category-grid").appendChild(b);
+  });
+  $("cat-search").onclick = () => navigate("buscar");
+  focusFirst(p);
+}
+
+async function openCategory(cat) {
+  state.previousPage = "categorias";
+
+  const main = $("main-content");
+
+  main.innerHTML = `
+    <div class="page">
+      <div class="page-heading">
+        <div>
+          <h1>${esc(cat.label)}</h1>
+          <p id="category-count">Carregando títulos...</p>
+        </div>
+        <button id="category-back" class="btn btn-ghost" data-focusable>
+          ← Voltar
+        </button>
+      </div>
+
+      <div id="category-grid-results" class="grid-cards">
+        ${loader()}
+      </div>
+
+      <div id="category-loader"></div>
+    </div>
+  `;
+
+  const root = main.firstElementChild;
+  const grid = $("category-grid-results");
+
+  const pager = {
+    page: 0,
+    items: [],
+    total: 0,
+    loading: false,
+    hasMore: true
+  };
+
+  $("category-back").onclick = () => navigate("categorias");
+
+  async function loadNextCategoryPage() {
+    if (pager.loading || !pager.hasMore) return;
+
+    pager.loading = true;
+
+    const nextPage = pager.page + 1;
+    const target = $("category-loader");
+
+    if (nextPage > 1) target.innerHTML = loader();
+
+    try {
+      const r = await Content.getCategoria(cat.slug, {
+        page: nextPage,
+        limit: 200
+      });
+
+      const received = Array.isArray(r.items) ? r.items : [];
+      const existing = new Set(pager.items.map(contentId));
+
+      const unique = received.filter(item => {
+        const key = contentId(item);
+        if (!key || existing.has(key)) return false;
+        existing.add(key);
+        return true;
+      });
+
+      if (nextPage === 1) grid.innerHTML = "";
+
+      unique.forEach(item => {
+        grid.appendChild(makeCard(item, openDetail));
+      });
+
+      pager.page = nextPage;
+      pager.items.push(...unique);
+      pager.total = r.total;
+
+      pager.hasMore =
+        received.length >= 200 &&
+        (r.total === 0 || pager.items.length < r.total);
+
+      $("category-count").textContent = r.total
+        ? `${pager.items.length} de ${r.total} títulos`
+        : `${pager.items.length} títulos carregados`;
+
+      target.innerHTML = "";
+
+      if (pager.hasMore) {
+        const more = document.createElement("button");
+        more.className = "btn btn-secondary catalog-more";
+        more.dataset.focusable = "";
+        more.textContent = "Carregar mais 200";
+        /* ✅ CORRIGIDO: removido more.onfocus (evita dupla chamada com bindAutoLoad) */
+        more.onclick = loadNextCategoryPage;
+
+        target.appendChild(more);
+
+        bindAutoLoad(grid, loadNextCategoryPage);
+      }
+
+      Focus.refreshFocusables();
+
+      if (nextPage === 1) focusFirst(root);
+
+    } catch (e) {
+      if (nextPage === 1) {
+        grid.innerHTML =
+          `<div class="empty-state">${esc(e.message || "Falha ao carregar categoria")}</div>`;
+      } else {
+        toast("Não foi possível carregar mais títulos");
+      }
+    } finally {
+      pager.loading = false;
+    }
+  }
+
+  await loadNextCategoryPage();
+}
+
+/* =========================================
+   BUSCA
+   ========================================= */
+/* ✅ CORRIGIDO: nunca retorna null (protege contra "null" salvo) */
+function history() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("tedflix:search-history") || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveSearch(term) {
+  if (!term) return;
+  const h = history().filter(x => x.toLowerCase() !== term.toLowerCase());
+  h.unshift(term);
+  localStorage.setItem("tedflix:search-history", JSON.stringify(h.slice(0, 8)));
+}
+
+function renderSearch(main) {
+  const p = document.createElement("div");
+  p.className = "page";
+  p.innerHTML = `
+    <div class="search-panel">
+      <div id="search-display" class="search-display"><span>⌕</span><strong></strong></div>
+      <div id="keyboard" class="keyboard"></div>
+    </div>
+    <div class="search-results">
+      <h2 class="row-title">Resultados</h2>
+      <div id="search-grid" class="grid-cards"></div>
+      <h2 class="row-title">Histórico de pesquisa</h2>
+      <div id="search-history" class="history"></div>
+    </div>`;
+  main.innerHTML = "";
+  main.appendChild(p);
+
+  const keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split("");
+  keys.push("⌫", "LIMPAR", "PESQUISAR");
+  keys.forEach(k => {
+    const b = document.createElement("button");
+    b.className = "key";
+    b.dataset.focusable = "";
+    b.textContent = k;
+    b.onclick = () => {
+      if (k === "⌫") state.search = state.search.slice(0, -1);
+      else if (k === "LIMPAR") state.search = "";
+      else if (k === "PESQUISAR") doSearch();
+      else state.search += k;
+      updateSearchDisplay();
+    };
+    $("keyboard").appendChild(b);
+  });
+  history().forEach(term => {
+    const b = document.createElement("button");
+    b.dataset.focusable = "";
+    b.textContent = term;
+    b.onclick = () => {
+      state.search = term;
+      updateSearchDisplay();
+      doSearch();
+    };
+    $("search-history").appendChild(b);
+  });
+  updateSearchDisplay();
+  focusFirst(p);
+}
+
+function updateSearchDisplay() {
+  $("search-display")?.querySelector("strong") &&
+    ($("search-display").querySelector("strong").textContent = state.search || "Digite ou selecione uma letra");
+}
+
+async function doSearch() {
+  const term = state.search.trim();
+  if (term.length < 2) return toast("Digite pelo menos 2 letras");
+  saveSearch(term);
+  $("search-grid").innerHTML = loader();
+  try {
+    const items = await Content.search(term);
+    $("search-grid").innerHTML = "";
+    if (!items.length) {
+      $("search-grid").innerHTML = '<div class="empty-state">Nenhum título encontrado.</div>';
+    }
+    items.forEach(x => $("search-grid").appendChild(makeCard(x, openDetail)));
+    focusFirst($("search-grid"));
+  } catch (e) {
+    $("search-grid").innerHTML = `<div class="empty-state">${esc(e.message)}</div>`;
+  }
+}
+
+/* =========================================
+   FAVORITOS — TOGGLE
+   ========================================= */
+async function toggleFavoriteFor(item, button) {
+  const profile = Auth.getActiveProfile();
+  if (!profile?.id) return toast("Selecione um perfil primeiro");
+  const id = contentId(item);
+  if (!id) return toast("Conteúdo sem identificador");
+  try {
+    const r = await Auth.toggleFavorite(profile.id, {
+      contentId: id,
+      title: item.title || item.titulo || "Sem título",
+      thumb: item.poster || item.thumb || item.imagem || "",
+      contentType: contentType(item)
+    });
+    const on = Boolean(r.favorited ?? r.favorito);
+    if (on) {
+      state.favorites = [...state.favorites.filter(x => contentId(x) !== id), normalizeRecord(item)];
+    } else {
+      state.favorites = state.favorites.filter(x => contentId(x) !== id);
+    }
+    button.textContent = on ? "♥ Remover dos favoritos" : "♡ Adicionar aos favoritos";
+    button.classList.toggle("is-favorite", on);
+    toast(on ? "Adicionado aos favoritos" : "Removido dos favoritos");
+  } catch (e) {
+    toast(e.message || "Não foi possível atualizar favorito");
+  }
+}
+
+/* =========================================
+   DETALHE (FILME / SÉRIE + EPISÓDIOS)
+   ========================================= */
+async function openDetail(item) {
+  const main = $("main-content");
+  state.previousPage = state.page;
+  main.innerHTML = loader();
+  let d = item;
+  try {
+    d = { ...item, ...await Content.getDetalhe(item) };
+  } catch (e) {
+    toast("Detalhes indisponíveis; usando informações do catálogo.", 2200);
+  }
+  const id = contentId(d);
+  const isFav = state.favorites.some(x => contentId(x) === id);
+
+  /* ✅ CORRIGIDO: d.genres pode não ser array */
+  const genresHtml = (Array.isArray(d.genres) ? d.genres : [])
+    .map(g => `<span>${esc(g)}</span>`)
+    .join("");
+
+  const p = document.createElement("div");
+  p.className = "page";
+  p.innerHTML = `
+    <div class="detail-hero" style="background-image:url('${esc(img(d.backdrop || d.poster))}')"></div>
+    <div class="detail-body">
+      <div class="detail-poster">
+        <img src="${esc(img(d.poster))}" onerror="this.style.opacity=.2">
+      </div>
+      <div class="detail-info">
+        <span class="hero-kicker">TEDFLIX</span>
+        <h1>${esc(d.title || d.titulo || "Sem título")}</h1>
+        <div class="detail-meta">
+          ${d.year ? `<span>${esc(d.year)}</span>` : ""}
+          <span>${d.type === "serie" || d.detailType === "serie" || d.detailType === "series" ? "Série" : "Filme"}</span>
+          ${d.imdb ? `<span>★ ${esc(d.imdb)}</span>` : ""}
+          ${genresHtml}
+        </div>
+        <p class="detail-sinopse">${esc(d.overview || d.synopsis || "Sinopse indisponível.")}</p>
+        <div class="detail-actions">
+          <button id="detail-play" class="btn btn-primary" data-focusable>▶ Assistir</button>
+          <button id="detail-favorite" class="btn btn-secondary favorite-toggle ${isFav ? "is-favorite" : ""}" data-focusable>
+            ${isFav ? "♥ Remover dos favoritos" : "♡ Adicionar aos favoritos"}
+          </button>
+          <button id="detail-back" class="btn btn-ghost" data-focusable>← Voltar</button>
+        </div>
+        <p class="detail-favorite-note">Seu favorito fica salvo neste perfil e aparece em Meus favoritos.</p>
+      </div>
+    </div>
+    <div id="episode-area"></div>`;
+  main.innerHTML = "";
+  main.appendChild(p);
+
+  $("detail-back").onclick = () => navigate(state.previousPage || "home");
+  $("detail-play").onclick = () => playItem(d);
+  $("detail-favorite").onclick = () => toggleFavoriteFor(d, $("detail-favorite"));
+
+  if (Array.isArray(d.episodes) && d.episodes.length) {
+    const area = $("episode-area");
+    const by = new Map();
+    d.episodes.forEach((ep, index) => {
+      const season = String(ep.season ?? ep.seasonNumber ?? 1);
+      const episode = String(ep.episode ?? ep.episodeNumber ?? index + 1);
+      const key = `${season}:${episode}:${ep.url || ep.playerUrl || ep.id || ""}`;
+      if (!by.has(season)) by.set(season, []);
+      if (!by.get(season).some(x => x.key === key)) {
+        by.get(season).push({ ep, season, episode, key });
+      }
+    });
+    const seasons = [...by.keys()].sort((a, b) => Number(a) - Number(b));
+    area.className = "episode-section";
+    area.innerHTML = `
+      <div class="episode-heading">
+        <div><span class="page-eyebrow">GUIA DE EPISÓDIOS</span><h2>Temporadas e episódios</h2></div>
+        <label class="season-filter">Temporada
+          <select id="season-filter" data-focusable>
+            ${seasons.map((season, i) => `<option value="${esc(season)}">${esc(season)}</option>`).join("")}
+          </select>
+        </label>
+      </div>
+      <div id="episode-list"></div>`;
+
+    const renderEpisodes = season => {
+      const list = $("episode-list");
+      list.innerHTML = "";
+      (by.get(String(season)) || [])
+        .sort((a, b) => Number(a.episode) - Number(b.episode))
+        .forEach(({ ep, episode }) => {
+          const episodeItem = {
+            ...d,
+            contentId: ep.url || ep.playerUrl || ep.id,
+            playerUrl: ep.url || ep.playerUrl,
+            title: `${d.title} · T${season} E${episode}`,
+            type: "serie"
+          };
+          const b = document.createElement("button");
+          b.className = "episode";
+          b.dataset.focusable = "";
+          b.innerHTML = `
+            <span class="episode-number">E${esc(episode)}</span>
+            <span class="episode-name">Episódio ${esc(episode)}</span>
+            <span class="episode-action">▶</span>`;
+          b.onclick = () => playItem(episodeItem);
+          list.appendChild(b);
+        });
+      focusFirst(list);
+    };
+    $("season-filter").onchange = e => renderEpisodes(e.target.value);
+    renderEpisodes(seasons[0]);
+  }
+  focusFirst(p);
+}
+
+/* =========================================
+   PLAYER DE VÍDEO
+   ========================================= */
+async function playItem(item) {
+  toast("Carregando vídeo…");
+  try {
+    let r;
+    if (item.source === "topfilmes" || !item.playerUrl) {
+      r = await Content.getPlayV2(item);
+    } else {
+      r = await Content.getPlayV1(item.playerUrl);
+    }
+    if (!r.finalUrl) throw new Error("Link de vídeo indisponível");
+    Player.openPlayer(item, r.finalUrl, {
+      onClose: () => {
+        showScreen("screen-main");
+        navigate(state.page);
+      }
+    });
+  } catch (e) {
+    toast(e.message || "Não foi possível reproduzir");
+  }
+}
+
+/* =========================================
+   PLUTO TV
+   ========================================= */
+async function renderPluto(main) {
+  const p = document.createElement("div");
+  p.className = "page";
+  p.innerHTML = `
+    <div class="pluto-hero"><h1>Pluto TV</h1><p>Canais gratuitos ao vivo</p></div>
+    <div id="pluto-body">${loader()}</div>`;
+  main.innerHTML = "";
+  main.appendChild(p);
+
+  try {
+    const d = await Pluto.getPlutoHome();
+    const body = $("pluto-body");
+    body.innerHTML = "";
+    (d?.categorias || []).forEach(cat => {
+      const s = document.createElement("section");
+      s.className = "pluto-row";
+      s.innerHTML = `<h2 class="row-title">${esc(cat.nome || cat.name || "Canais")}</h2><div class="pluto-scroller"></div>`;
+      (cat.canais || cat.channels || []).forEach(ch => {
+        const b = document.createElement("button");
+        b.className = "pluto-card";
+        b.dataset.focusable = "";
+        b.innerHTML = `
+          <div class="pluto-thumb"><img src="${esc(ch.logo || "")}"></div>
+          <div class="pluto-card-body">
+            <strong>${esc(ch.nome || ch.name || "Canal")}</strong>
+            <span class="pluto-prog">${esc(ch.agora?.titulo || "Ao vivo")}</span>
+          </div>`;
+        b.onclick = async () => {
+          try {
+            const x = ch.stream ? { stream: ch.stream } : await Pluto.getPlutoStream(ch.id || ch.slug);
+            Player.openPlayer(
+              { title: ch.nome || ch.name, type: "live", poster: ch.logo },
+              x.stream || x.url,
+              { onClose: () => showScreen("screen-main") }
+            );
+          } catch (e) {
+            toast(e.message);
+          }
+        };
+        s.querySelector(".pluto-scroller").appendChild(b);
+      });
+      body.appendChild(s);
+    });
+    focusFirst(p);
+  } catch (e) {
+    $("pluto-body").innerHTML = `<div class="empty-state">${esc(e.message || "Falha ao carregar Pluto TV")}</div>`;
+  }
+}
+
+/* =========================================
+   CANAIS AO VIVO
+   ========================================= */
+let canalState = { channel: null, embeds: [], index: 0 };
+
+async function renderCanais(main) {
+  const p = document.createElement("div");
+  p.className = "page";
+  p.innerHTML = `
+    <div class="canais-hero"><h1>Canais</h1><p>TV ao vivo</p></div>
+    <div id="canais-grid" class="canais-grid">${loader()}</div>`;
+  main.innerHTML = "";
+  main.appendChild(p);
+  try {
+    const list = await Canais.getChannels();
+    const g = $("canais-grid");
+    g.innerHTML = "";
+    list.forEach(ch => {
+      const b = document.createElement("button");
+      b.className = "canal-card";
+      b.dataset.focusable = "";
+      b.innerHTML = `<img class="canal-card-logo" src="${esc(ch.logo_url || "")}"><span>${esc(ch.name || ch.id)}</span>`;
+      b.onclick = () => openCanal(ch);
+      g.appendChild(b);
+    });
+    focusFirst(p);
+  } catch (e) {
+    $("canais-grid").innerHTML = `<div class="empty-state">${esc(e.message)}</div>`;
+  }
+}
+
+function openCanal(ch) {
+  canalState = { channel: ch, embeds: Canais.embedsOf(ch), index: 0 };
+  $("canal-title").textContent = ch.name || ch.id;
+  $("canal-logo").src = ch.logo_url || "";
+  showScreen("screen-canal");
+  $("canal-back").onclick = closeCanal;
+  $("canal-fullscreen").onclick = () => {
+    $("screen-canal").classList.remove("active");
+    $("screen-canal-fs").classList.add("active");
+    $("canal-fs-iframe").src = canalState.embeds[canalState.index]?.embed_url || "";
+  };
+  $("canal-fs-back").onclick = () => {
+    $("canal-fs-iframe").src = "about:blank";
+    $("screen-canal-fs").classList.remove("active");
+    $("screen-canal").classList.add("active");
+  };
+  loadCanal(0);
+  focusFirst($("screen-canal"));
+}
+
+function loadCanal(i) {
+  const e = canalState.embeds[i];
+  if (!e) {
+    $("canal-error").classList.remove("hidden");
+    return;
+  }
+  canalState.index = i;
+  $("canal-loading").classList.remove("hidden");
+  $("canal-iframe").onload = () => $("canal-loading").classList.add("hidden");
+  $("canal-iframe").src = e.embed_url;
+  setTimeout(() => $("canal-loading").classList.add("hidden"), 5000);
+}
+
+function closeCanal() {
+  $("canal-iframe").src = "about:blank";
+  $("screen-canal").classList.remove("active");
+  showScreen("screen-main");
+  navigate("canais");
+}
+
+/* =========================================
+   CONFIGURAÇÕES
+   ========================================= */
+async function renderConfig(main) {
+  /* ✅ CORRIGIDO: getSession() pode ser null */
+  const s = Auth.getSession() || {};
+  const u = state.account || s.user || {};
+  const sub = state.subscription || s.subscription || {};
+  const days = Math.max(0, Number(sub.daysRemaining ?? sub.days_remaining ?? 0));
+  const pct = Math.max(4, Math.min(100, Math.round((days / Math.max(days, 30)) * 100)));
+  const profile = Auth.getActiveProfile() || {};
+  const avatar = profile.avatar?.url || avatarUrl(profile.avatar?.seed || profile.avatarSeed || "tedflix-avatar-01");
+
+  const p = document.createElement("div");
+  p.className = "page";
+  p.innerHTML = `
+    <div class="config-wrap">
+      <div class="page-heading" style="padding-left:0">
+        <div><h1>Configurações</h1><p>Conta, perfil e preferências do TEDFLIX</p></div>
+      </div>
+      <div class="config-grid">
+        <section class="config-section">
+          <h2>Minha conta</h2>
+          <div class="config-line"><span>Nome</span><strong>${esc(u.name || u.username || "Usuário")}</strong></div>
+          <div class="config-line"><span>E-mail</span><strong>${esc(u.email || "—")}</strong></div>
+          <div class="config-line"><span>Status</span><strong>${esc(sub.status || u.status || "—")}</strong></div>
+          <div class="config-line"><span>Membro desde</span><strong>${esc(u.createdAt ? new Date(u.createdAt).toLocaleDateString("pt-BR") : "—")}</strong></div>
+          <div class="config-line"><span>Último acesso</span><strong>${esc(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("pt-BR") : "—")}</strong></div>
+        </section>
+        <section class="config-section">
+          <h2>Assinatura</h2>
+          <div class="config-line"><span>Plano</span><strong>${esc(sub.planName || sub.plan || "Grátis")}</strong></div>
+          <div class="config-line"><span>Validade</span><strong>${esc(sub.neverExpires ? "Sem vencimento" : sub.expiresAt ? new Date(sub.expiresAt).toLocaleDateString("pt-BR") : "—")}</strong></div>
+          <div class="config-line"><span>Dias restantes</span><strong>${sub.neverExpires ? "Ilimitado" : days}</strong></div>
+          <div class="subscription-meter"><span style="width:${sub.neverExpires ? 100 : pct}%"></span></div>
+        </section>
+        <section class="config-section">
+          <h2>Perfil ativo</h2>
+          <div class="profile-manage">
+            <img src="${esc(avatar)}">
+            <div>
+              <strong>${esc(profile.name || "Perfil")}</strong>
+              <p class="detail-favorite-note">${profile.isKids ? "Perfil infantil" : "Perfil padrão"}</p>
+            </div>
+          </div>
+        </section>
+        <section class="config-section">
+          <h2>Biblioteca</h2>
+          <p class="detail-favorite-note">
+            ${state.favorites.length} favoritos salvos · ${state.history.length} títulos em continuar assistindo
+          </p>
+          <button id="cfg-favorites" class="btn btn-secondary" data-focusable>♥ Abrir favoritos</button>
+          <button id="cfg-clear-history" class="btn btn-ghost" data-focusable>Limpar continuar assistindo</button>
+        </section>
+      </div>
+      <button id="cfg-profile" class="btn btn-secondary" data-focusable>👤 Trocar perfil</button>
+      <button id="cfg-logout" class="btn btn-primary" data-focusable>↪ Encerrar sessão</button>
+    </div>`;
+  main.innerHTML = "";
+  main.appendChild(p);
+  $("cfg-favorites").onclick = () => navigate("favoritos");
+  $("cfg-clear-history").onclick = clearContinueWatching;
+  $("cfg-profile").onclick = goProfiles;
+  $("cfg-logout").onclick = () => {
+    Auth.logout();
+    showAuthForm("login");
+    showScreen("screen-auth");
+  };
+  focusFirst(p);
+}
+
+async function clearContinueWatching() {
+  const profile = Auth.getActiveProfile();
+  if (!profile?.id) return;
+  const rows = [...state.history];
+  await Promise.all(rows.map(x => Auth.deleteProgress(profile.id, contentId(x)).catch(() => {})));
+  state.history = [];
+  toast("Continuar assistindo foi limpo");
+  navigate("home");
+}
+
+/* =========================================
+   BOTÃO VOLTAR / TECLADO
+   ========================================= */
+function handleBack() {
+  if (Player.isPlayerOpen()) {
+    Player.close();
+    return;
+  }
+  if ($("screen-canal-fs")?.classList.contains("active")) {
+    $("canal-fs-back").click();
+    return;
+  }
+  if ($("screen-canal")?.classList.contains("active")) {
+    closeCanal();
+    return;
+  }
+  if ($("screen-main")?.classList.contains("active") && state.page !== "home") {
+    navigate(state.previousPage || "home");
+  }
+}
+
+function onKey(e) {
+  if (e.__tedflixFocusHandled) return;
+  const k = e.keyCode || e.which;
+
+  if (Player.isPlayerOpen()) {
+    if (k === KEYS.BACK || k === 8 || k === 27) { e.preventDefault(); Player.close(); return; }
+    if (k === KEYS.PLAYPAUSE || k === KEYS.PLAY || k === KEYS.PAUSE) { e.preventDefault(); Player.togglePlayPause(); return; }
+    if (k === KEYS.LEFT || k === KEYS.REW || k === 37) { e.preventDefault(); Player.seek(-10); return; }
+    if (k === KEYS.RIGHT || k === KEYS.FF || k === 39) { e.preventDefault(); Player.seek(10); return; }
+    if (k === KEYS.ENTER || k === 13 || k === 32) { e.preventDefault(); Player.togglePlayPause(); return; }
+    if (k === 70) { e.preventDefault(); Player.toggleFullscreen(); return; }
+    return;
+  }
+
+  if (k === 8 && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) return;
+
+  const current = Focus.getCurrent();
+  if (current?.id === "hero" && (k === KEYS.LEFT || k === 37 || k === KEYS.RIGHT || k === 39)) {
+    e.preventDefault();
+    clearInterval(state.carouselTimer);
+    state.carouselIndex = (state.carouselIndex + (k === KEYS.LEFT || k === 37 ? -1 : 1) + state.carousel.length) % state.carousel.length;
+    renderHero();
+    Focus.focusElement($("hero"));
+    return;
+  }
+  if (k === KEYS.BACK || k === 10009 || k === 8 || k === 27) {
+    e.preventDefault();
+    handleBack();
+    return;
+  }
+  Focus.handleKey(e);
+}
+
+function searchKey(e) {
+  if (state.page !== "buscar" || !$("screen-main")?.classList.contains("active") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) return;
+  const k = e.keyCode || e.which;
+  const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+
+  if (k >= 37 && k <= 40) { state.kbTyped = false; return; }
+  if (/^[a-z0-9]$/i.test(e.key || "")) {
+    eat();
+    state.search += e.key.toUpperCase();
+    state.kbTyped = true;
+    updateSearchDisplay();
+  } else if (k === 32 && state.search) {
+    eat();
+    state.search += " ";
+    state.kbTyped = true;
+    updateSearchDisplay();
+  } else if (k === 8) {
+    eat();
+    state.search = state.search.slice(0, -1);
+    updateSearchDisplay();
+  } else if (k === 13 && state.kbTyped) {
+    eat();
+    state.kbTyped = false;
+    doSearch();
+  }
+}
+
+/* =========================================
+   INICIALIZAÇÃO
+   ========================================= */
+async function boot() {
+  document.addEventListener("keydown", searchKey, true);
+  Focus.initFocusSystem();
+  document.addEventListener("keydown", onKey, true);
+
+  document.querySelectorAll(".nav-item").forEach(b => b.onclick = () => navigate(b.dataset.page));
+
+  $("btn-login").onclick = login;
+  $("btn-register").onclick = register;
+  $("btn-forgot-send").onclick = forgot;
+  $("btn-goto-register").onclick = () => showAuthForm("register");
+  $("btn-goto-login").onclick = () => showAuthForm("login");
+  $("btn-forgot").onclick = () => showAuthForm("forgot");
+  $("btn-forgot-back").onclick = () => showAuthForm("login");
+
+  $("btn-add-profile").onclick = () => {
+    const n = prompt("Nome do perfil");
+    if (n) {
+      Auth.createProfile({
+        name: n,
+        isKids: false,
+        avatar: { style: AVATAR_STYLE, seed: AVATAR_SEEDS[0] }
+      }).then(goProfiles);
+    }
+  };
+
+  $("player-back").onclick = () => Player.close();
+  $("player-playpause").onclick = () => Player.togglePlayPause();
+
+  const restored = Auth.restoreSession();
+  if (restored) {
+    try {
+      await Auth.me();
+      await goProfiles();
+      $("splash").classList.remove("active");
+      return;
+    } catch (_) {
+      Auth.logout();
+    }
+  }
+  setTimeout(() => {
+    $("splash").classList.remove("active");
+    showAuthForm("login");
+    showScreen("screen-auth");
+  }, 800);
+}
+
+boot().catch(e => {
+  console.error(e);
+  $("splash")?.classList.remove("active");
+  showScreen("screen-auth");
+  authError(e.message);
+});

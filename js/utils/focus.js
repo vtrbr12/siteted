@@ -1,0 +1,343 @@
+/**
+ * TEDFLIX Smart TV — Focus Manager para Samsung Tizen
+ *
+ * O controle remoto usa um foco visual próprio. O foco nativo só é aplicado
+ * quando OK/Enter confirma um campo de texto, pois é isso que abre o IME
+ * (teclado) nativo da TV.
+ */
+import { KEYS } from "../config.js";
+
+let currentFocus = null;
+let focusables = [];
+let enabled = true;
+let editingInput = false;
+
+function markHandled(event) {
+  // O app também possui um listener de teclado. Esta marca impede que o
+  // mesmo OK/seta seja processado duas vezes e pule elementos.
+  event.__tedflixFocusHandled = true;
+}
+
+export function setEnabled(value) {
+  enabled = !!value;
+}
+
+export function getCurrent() {
+  return currentFocus;
+}
+
+export function isEditing() {
+  return editingInput;
+}
+
+function isInput(el) {
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
+}
+
+function isVisible(el) {
+  if (!el || el.closest?.(".hidden")) return false;
+  if (el.disabled) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+    return false;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+export function refreshFocusables(root = document) {
+  const scope = root || document;
+  focusables = Array.from(scope.querySelectorAll("[data-focusable]"))
+    .filter(isVisible);
+  if (currentFocus && !focusables.includes(currentFocus)) {
+    currentFocus = null;
+    editingInput = false;
+  }
+  return focusables;
+}
+
+function markFieldWrapper(el, on) {
+  const field = el?.closest?.(".field");
+  if (field) field.classList.toggle("focused", !!on);
+}
+
+function clearVisualFocus(el) {
+  if (!el) return;
+  el.classList.remove("focused");
+  markFieldWrapper(el, false);
+}
+
+/** Define apenas o foco visual. Inputs não recebem focus() aqui. */
+export function focusElement(el, scroll = true) {
+  if (!el || !isVisible(el)) return;
+
+  if (currentFocus && currentFocus !== el) {
+    if (isInput(currentFocus)) {
+      try { currentFocus.blur(); } catch (_) {}
+    }
+    clearVisualFocus(currentFocus);
+  }
+
+  editingInput = false;
+  currentFocus = el;
+  el.classList.add("focused");
+  markFieldWrapper(el, true);
+
+  // Botões e cards podem ter foco nativo. Inputs só o recebem após OK.
+  if (!isInput(el)) {
+    try { el.focus({ preventScroll: true }); } catch (_) {
+      try { el.focus(); } catch (__) {}
+    }
+  }
+
+  if (scroll) {
+    try {
+      const centerFocused = el.matches?.(".card, .hero-thumb");
+      el.scrollIntoView({ block: centerFocused ? "center" : "nearest", inline: centerFocused ? "center" : "nearest" });
+    } catch (_) {}
+  }
+}
+
+export function focusFirst(root) {
+  const list = refreshFocusables(root || document);
+  if (list.length) focusElement(list[0]);
+}
+
+export function focusIndex(index) {
+  if (!focusables.length) refreshFocusables();
+  if (!focusables.length) return;
+  const safeIndex = Math.max(0, Math.min(index, focusables.length - 1));
+  focusElement(focusables[safeIndex]);
+}
+
+function getRect(el) {
+  const rect = el.getBoundingClientRect();
+  return {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+    top: rect.top,
+    left: rect.left,
+    right: rect.right,
+    bottom: rect.bottom,
+  };
+}
+
+function moveSequential(direction) {
+  if (!focusables.length) refreshFocusables();
+  if (!focusables.length) return null;
+  let index = focusables.indexOf(currentFocus);
+  if (index < 0) index = 0;
+  if (direction === "down" || direction === "right") {
+    return index < focusables.length - 1 ? focusables[index + 1] : null;
+  }
+  if (direction === "up" || direction === "left") {
+    return index > 0 ? focusables[index - 1] : null;
+  }
+  return null;
+}
+
+function sameColumn(a, b) {
+  return !(a.right < b.left + 20 || b.right < a.left + 20);
+}
+
+function findNearest(direction) {
+  if (!currentFocus || !focusables.length) {
+    refreshFocusables();
+    return focusables[0] || null;
+  }
+
+  // Formulários de autenticação são lineares de propósito: nunca pulam
+  // e-mail, senha, confirmação ou botões, independentemente do texto.
+  const inLinearForm = currentFocus.closest?.(".auth-form, .auth-wrap, .modal, #screen-auth");
+  if (inLinearForm && (direction === "up" || direction === "down")) {
+    return moveSequential(direction);
+  }
+
+  const current = getRect(currentFocus);
+  let best = null;
+  let bestScore = Infinity;
+
+  for (const el of focusables) {
+    if (el === currentFocus) continue;
+    const rect = getRect(el);
+    let valid = false;
+    let primary = 0;
+    let secondary = 0;
+
+    if (direction === "left") {
+      valid = rect.right <= current.left + 12;
+      primary = current.x - rect.x;
+      secondary = Math.abs(rect.y - current.y);
+    } else if (direction === "right") {
+      valid = rect.left >= current.right - 12;
+      primary = rect.x - current.x;
+      secondary = Math.abs(rect.y - current.y);
+    } else if (direction === "up") {
+      valid = rect.bottom <= current.top + 12;
+      primary = current.y - rect.y;
+      secondary = Math.abs(rect.x - current.x);
+      if (valid && sameColumn(current, rect)) secondary *= 0.3;
+    } else if (direction === "down") {
+      valid = rect.top >= current.bottom - 12;
+      primary = rect.y - current.y;
+      secondary = Math.abs(rect.x - current.x);
+      if (valid && sameColumn(current, rect)) secondary *= 0.3;
+    }
+
+    if (!valid || primary < 0) continue;
+    const score = primary + secondary * 2;
+    if (score < bestScore) {
+      bestScore = score;
+      best = el;
+    }
+  }
+
+  return best || ((direction === "up" || direction === "down")
+    ? moveSequential(direction)
+    : null);
+}
+
+function leaveEditing() {
+  editingInput = false;
+  if (isInput(currentFocus)) {
+    try { currentFocus.blur(); } catch (_) {}
+    currentFocus.classList.add("focused");
+    markFieldWrapper(currentFocus, true);
+  }
+}
+
+export function move(direction) {
+  if (!enabled) return;
+  if (editingInput || (isInput(currentFocus) && document.activeElement === currentFocus)) {
+    leaveEditing();
+  }
+  refreshFocusables();
+  const next = findNearest(direction);
+  if (next) focusElement(next);
+}
+
+export function activate() {
+  if (!enabled || !currentFocus) return;
+  const el = currentFocus;
+
+  if (isInput(el)) {
+    editingInput = true;
+    try {
+      // Deve acontecer diretamente no OK para o Tizen abrir o IME nativo.
+      el.focus();
+      const length = (el.value || "").length;
+      el.setSelectionRange(length, length);
+    } catch (_) {}
+    return;
+  }
+
+  try { el.click?.(); } catch (_) {}
+}
+
+export function handleKey(event) {
+  if (!enabled) return false;
+  const key = event.keyCode || event.which;
+  const isBack = key === KEYS.BACK || key === 10009 || key === 27;
+  const isEnter = key === KEYS.ENTER || key === 13;
+  const isUp = key === KEYS.UP || key === 38;
+  const isDown = key === KEYS.DOWN || key === 40;
+
+  if (isBack && (editingInput || (isInput(currentFocus) && document.activeElement === currentFocus))) {
+    event.preventDefault();
+    event.stopPropagation();
+    leaveEditing();
+    markHandled(event);
+    return true;
+  }
+
+  if (editingInput || (isInput(currentFocus) && document.activeElement === currentFocus)) {
+    if (isUp || isDown) {
+      event.preventDefault();
+      event.stopPropagation();
+      leaveEditing();
+      move(isUp ? "up" : "down");
+      markHandled(event);
+      return true;
+    }
+    if (isEnter) {
+      event.preventDefault();
+      event.stopPropagation();
+      leaveEditing();
+      const next = moveSequential("down");
+      if (next && next.classList.contains("btn-primary")) next.click();
+      else if (next) focusElement(next);
+      markHandled(event);
+      return true;
+    }
+    // Letras e números devem chegar ao IME sem intervenção.
+    return false;
+  }
+
+  let direction = null;
+  if (key === KEYS.LEFT || key === 37) direction = "left";
+  else if (isUp) direction = "up";
+  else if (key === KEYS.RIGHT || key === 39) direction = "right";
+  else if (isDown) direction = "down";
+
+  if (direction) {
+    event.preventDefault();
+    event.stopPropagation();
+    move(direction);
+    markHandled(event);
+    return true;
+  }
+
+  if (isEnter) {
+    event.preventDefault();
+    event.stopPropagation();
+    activate();
+    markHandled(event);
+    return true;
+  }
+
+  return false;
+}
+
+export function initFocusSystem() {
+  document.addEventListener("keydown", (event) => {
+    // Player e canais possuem regras próprias de BACK/seek/OK no app.js.
+    // Não os capturamos aqui para não bloquear esses controles específicos.
+    const specialScreen = document.querySelector(
+      "#screen-player.active, #screen-canal.active, #screen-canal-fs.active"
+    );
+    if (!specialScreen) handleKey(event);
+  }, true);
+
+  document.addEventListener("click", (event) => {
+    const el = event.target?.closest?.("[data-focusable]");
+    if (el) focusElement(el);
+  }, true);
+
+  let lx = -1, ly = -1;
+  document.addEventListener("mousemove", (event) => {
+    if (event.clientX === lx && event.clientY === ly) return;
+    lx = event.clientX; ly = event.clientY;
+    if (!enabled || editingInput) return;
+    const el = event.target?.closest?.("[data-focusable]");
+    if (!el || el === currentFocus || isInput(el)) return;
+    refreshFocusables();
+    if (focusables.includes(el)) focusElement(el, false);
+  });
+
+  document.addEventListener("focusout", (event) => {
+    if (!isInput(event.target)) return;
+    setTimeout(() => {
+      if (document.activeElement !== event.target) editingInput = false;
+    }, 80);
+  });
+
+  document.addEventListener("focusin", (event) => {
+    const el = event.target;
+    if (!el.hasAttribute || !el.hasAttribute("data-focusable")) return;
+    if (currentFocus && currentFocus !== el) clearVisualFocus(currentFocus);
+    currentFocus = el;
+    el.classList.add("focused");
+    markFieldWrapper(el, true);
+    editingInput = isInput(el);
+  });
+}

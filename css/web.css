@@ -1,0 +1,937 @@
+/* =========================================
+   TEDFLIX — VISUAL REFRESH
+   Hero e catálogo sem cortes no foco
+   ========================================= */
+:root {
+  --bg: #050507;
+  --surface: #111216;
+  --surface2: #191a20;
+  --focus: 0 0 0 3px #f20d3d, 0 0 0 7px #f20d3d2b;
+  --content-pad: clamp(24px, 4vw, 64px);
+  --card-width: clamp(142px, 10.5vw, 176px);
+}
+
+html,
+body,
+#app-root {
+  background: #050507;
+}
+
+.screen {
+  background: #050507;
+}
+
+.main-content {
+  background: radial-gradient(ellipse at 50% 0%, #161117 0%, #050507 58%);
+}
+
+.page {
+  padding-bottom: 120px;
+  overscroll-behavior: contain;
+}
+
+/* =========================================
+   HERO (BANNER) - ESTILO CINEMATOGRÁFICO
+   ========================================= */
+.hero {
+  position: relative;
+  width: 100%;
+  height: 520px;
+  overflow: hidden;
+  background: #000;
+  border-bottom: none;
+}
+
+@media (max-width: 768px) {
+  .hero { height: 380px; }
+}
+@media (max-width: 480px) {
+  .hero { height: 280px; }
+}
+
+/* Fundo com Efeito de Zoom Out */
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-size: cover;
+  background-position: center top;
+  transform: scale(1.04); /* Começa levemente ampliado */
+  transition: transform 8s ease; /* Demora 8 segundos para afastar */
+}
+.hero-bg.animating {
+  transform: scale(1); /* Termina no tamanho real */
+}
+
+/* Gradiente preto para o texto aparecer bem */
+.hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: 
+    linear-gradient(90deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.5) 50%, transparent 100%),
+    linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);
+}
+
+/* Textos e Botão */
+.hero-content {
+  position: absolute;
+  bottom: 48px;
+  left: 48px;
+  z-index: 3;
+  max-width: 520px;
+}
+@media (max-width: 768px) {
+  .hero-content { left: 20px; bottom: 24px; max-width: 85%; }
+}
+
+.hero-kicker {
+  display: inline-block;
+  background: #e50914;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+  border: none;
+}
+
+.hero-title {
+  font-size: clamp(1.4rem, 3.5vw, 2.4rem);
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.15;
+  margin: 0 0 10px;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+}
+
+.hero-desc {
+  font-size: 0.85rem;
+  color: rgba(255,255,255,0.75);
+  line-height: 1.6;
+  margin-bottom: 18px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 480px) {
+  .hero-desc { display: none; }
+}
+
+.hero-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #e50914;
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 10px 22px;
+  border-radius: 6px;
+  transition: background 0.2s, transform 0.1s;
+  border: none;
+  cursor: pointer;
+}
+.hero-play:hover {
+  background: #c0070f;
+  transform: translateY(-1px);
+}
+
+/* =========================================
+   MINIATURAS DO HERO (DIREITA)
+   ========================================= */
+.hero-thumbs {
+  position: absolute;
+  bottom: 20px;
+  right: 24px;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 768px) {
+  .hero-thumbs { display: none; }
+}
+
+.hero-thumb {
+  width: 54px;
+  height: 80px;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 2px solid transparent;
+  opacity: 0.55;
+  transition: opacity 0.2s, border-color 0.2s;
+  flex-shrink: 0;
+  padding: 0;
+  background: transparent;
+}
+.hero-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hero-thumb.active {
+  border-color: #e50914;
+  opacity: 1;
+}
+.hero-thumb:hover { opacity: 0.85; }
+.hero-thumb.focused, .hero-thumb:focus {
+  outline: 2px solid #fff;
+  opacity: 1;
+  transform: none; /* Evita que o card cresça e saia da tela */
+}
+
+/* Bolinhas (Dots) - APENAS NO MOBILE */
+.hero-dots {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: none; /* Esconde no PC */
+  gap: 6px;
+}
+@media (max-width: 768px) {
+  .hero-dots { display: flex; } /* Mostra no celular */
+}
+.hero-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+  transition: background 0.2s, width 0.2s;
+}
+.hero-dot.active {
+  background: #e50914;
+  width: 20px;
+  border-radius: 4px;
+}
+
+/* =========================================
+   CARROSSÉIS / CARDS (LINHA)
+   ========================================= */
+.row-section {
+  padding: 30px var(--content-pad) 0;
+}
+
+.row-title {
+  font-size: clamp(21px, 1.8vw, 30px);
+  margin-bottom: 14px;
+}
+
+.row-scroll {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 10px 20px 20px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.row-scroll::-webkit-scrollbar { height: 4px; }
+.row-scroll::-webkit-scrollbar-thumb { background: #e50914; border-radius: 4px; }
+
+/* Card do Carrossel */
+.row-scroll .card {
+  position: relative;
+  flex: 0 0 130px; /* Largura fixa e exata */
+  width: 130px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #16161a;
+  border: 1px solid rgba(255,255,255,0.06);
+  text-decoration: none;
+  color: #fff;
+  transition: transform 0.2s, border-color 0.2s;
+  scroll-snap-align: start;
+  padding: 0;
+}
+.row-scroll .card:hover, 
+.row-scroll .card.focused, 
+.row-scroll .card:focus {
+  transform: scale(1.04);
+  border-color: rgba(229,9,20,0.3);
+  outline: none;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+  z-index: 5;
+}
+
+.row-scroll .card-poster {
+  width: 100%;
+  aspect-ratio: 2/3; /* Proporção exata de cartaz de cinema */
+  object-fit: cover;
+  display: block;
+  background: #0a0b0e;
+  transition: transform 0.3s;
+}
+.row-scroll .card:hover .card-poster { transform: scale(1.06); }
+
+.row-scroll .card-info {
+  position: absolute; /* Fica em cima da imagem na parte inferior */
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 7px;
+  background: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.88) 100%);
+  display: flex;
+  flex-direction: column;
+}
+.row-scroll .card-title {
+  font-size: 10px;
+  font-weight: 500;
+  color: #fff;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-scroll .card-meta {
+  font-size: 9px;
+  color: #aaa;
+  margin-top: 2px;
+}
+
+@media (max-width: 480px) {
+  .row-scroll .card { width: 110px; flex: 0 0 110px; }
+  .row-scroll .card-title { font-size: 9px; }
+}
+
+/* =========================================
+   GRID DE CARDS (CATÁLOGO)
+   ========================================= */
+.grid-cards {
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr));
+  gap: clamp(18px, 2vw, 30px);
+  padding: 14px var(--content-pad) 100px;
+}
+
+.grid-cards .card {
+  width: 100%;
+  max-width: 176px;
+  justify-self: center;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #111216;
+  overflow: hidden;
+}
+
+.grid-cards .card.focused,
+.grid-cards .card:focus {
+  border-color: #f20d3d;
+  box-shadow: var(--focus);
+  transform: none;
+  outline: 0;
+  z-index: 5;
+}
+
+.grid-cards .card-poster {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  background: #0a0b0e;
+}
+
+/* Remove transformação de escala para manter foco sem cortes */
+.btn.focused,
+.btn:focus,
+.btn-icon.focused,
+.btn-icon:focus,
+.nav-item.focused,
+.nav-item:focus,
+.category-tile.focused,
+.category-tile:focus,
+.key.focused,
+.key:focus {
+  transform: none;
+}
+
+/* =========================================
+   RESPONSIVO
+   ========================================= */
+@media (max-width: 900px) {
+  .row-section {
+    padding-inline: 24px;
+  }
+  .grid-cards {
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --card-width: 176px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* =========================================
+   AJUSTES GERAIS / CATÁLOGO / EPISÓDIOS
+   ========================================= */
+input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.player-screen video {
+  outline: 0;
+}
+
+.page-eyebrow {
+  display: block;
+  color: #f20d3d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  margin-bottom: 7px;
+}
+
+.catalog-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 var(--content-pad) 10px;
+  color: #f2eef2;
+  font-size: 15px;
+}
+
+.catalog-note {
+  color: #958c98;
+  font-size: 13px;
+}
+
+.catalog-series .grid-cards {
+  padding-top: 20px;
+}
+
+.episode-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.episode-heading h2 {
+  font-size: 26px;
+}
+
+.season-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #aca2ad;
+  font-size: 14px;
+}
+
+.season-filter select {
+  min-width: 145px;
+  padding: 11px 34px 11px 14px;
+  border: 1px solid #453745;
+  border-radius: 8px;
+  background: #18131a;
+  color: #fff;
+  outline: 0;
+}
+
+.season-filter select:focus {
+  border-color: #f20d3d;
+  box-shadow: var(--focus);
+}
+
+.episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.episode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 15px 16px;
+  background: #121116;
+  border: 1px solid #332b35;
+  border-radius: 9px;
+  text-align: left;
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.episode-number {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 7px;
+  background: #2a1822;
+  color: #ff4268;
+  font-weight: 800;
+}
+
+.episode-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ddd7df;
+}
+
+.episode-action {
+  margin-left: auto;
+  color: #ff3157;
+  font-size: 15px;
+}
+
+.episode.focused,
+.episode:focus {
+  border-color: #f20d3d;
+  box-shadow: var(--focus);
+  outline: 0;
+  background: #26131d;
+}
+
+/* =========================================
+   PLAYER — VISUAL BASE
+   ========================================= */
+.player-ui {
+  padding: 28px 4vw 38px;
+  background: linear-gradient(180deg, #000b 0%, transparent 25%, transparent 56%, #000e 100%);
+}
+
+.player-top {
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.player-top .btn-icon {
+  width: 52px;
+  height: 52px;
+  background: #111b;
+  border-color: #ffffff18;
+  font-size: 24px;
+}
+
+.player-title {
+  font-size: clamp(22px, 2vw, 34px);
+  font-weight: 800;
+  text-shadow: 0 2px 10px #000;
+}
+
+.player-subtitle {
+  margin-top: 5px;
+  color: #eee;
+  font-size: 16px;
+}
+
+.player-center-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: 50%;
+  background: #090909b8;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 5px 24px #0008;
+}
+
+.player-ui.visible .player-center-hint {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.player-center-hint.show {
+  opacity: 1;
+}
+
+.player-bottom {
+  gap: 11px;
+}
+
+.player-progress-bar {
+  height: 6px;
+  background: #ffffffb3;
+  border: 0;
+  border-radius: 0;
+}
+
+.player-progress-fill {
+  background: #f20d3d;
+  border-radius: 0;
+}
+
+.player-progress-knob {
+  width: 17px;
+  height: 17px;
+  background: #f20d3d;
+  border: 3px solid #fff;
+}
+
+.player-time {
+  color: #fff;
+  font-size: 14px;
+}
+
+.player-controls {
+  gap: 24px;
+  margin-top: -46px;
+  pointer-events: none;
+}
+
+.player-controls .btn-icon {
+  pointer-events: auto;
+  width: 44px;
+  height: 38px;
+  border-radius: 4px;
+  background: #111c;
+  border: 1px solid #fff4;
+  font-size: 14px;
+}
+
+.player-controls .btn-play {
+  display: none;
+}
+
+.player-hint-keys {
+  color: #d2cad3;
+  font-size: 13px;
+  text-shadow: 0 1px 5px #000;
+}
+
+.player-screen {
+  background: #000;
+}
+
+/* =========================================
+   TEDFLIX PLAYER — COMPOSIÇÃO DE TV
+   Inspirada na referência aprovada
+   ========================================= */
+.player-screen {
+  z-index: 100;
+  background: #000;
+  overflow: hidden;
+}
+
+.player-screen .avplay-container {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+.player-screen .avplay-container video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+  background: #000;
+}
+
+.player-screen .player-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0;
+  padding:
+    clamp(28px, 3.8vw, 64px)
+    clamp(30px, 3.2vw, 64px)
+    clamp(38px, 4.4vw, 70px);
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, .66) 0%,
+    rgba(0, 0, 0, .12) 22%,
+    transparent 48%,
+    rgba(0, 0, 0, .10) 72%,
+    rgba(0, 0, 0, .72) 100%
+  );
+  transition: opacity .22s ease;
+}
+
+.player-screen .player-ui.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.player-screen .player-top {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(18px, 2vw, 30px);
+  min-height: 60px;
+}
+
+.player-screen .player-top .btn-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 clamp(42px, 4vw, 62px);
+  width: clamp(42px, 4vw, 62px);
+  height: clamp(42px, 4vw, 62px);
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font-size: clamp(38px, 3.5vw, 54px);
+  font-family: Arial, sans-serif;
+  font-weight: 300;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.player-screen .player-top .btn-icon.focused,
+.player-screen .player-top .btn-icon:focus {
+  border-color: #ffffffaa;
+  border-radius: 8px;
+  outline: 0;
+  box-shadow: 0 0 0 3px #ffffff30;
+}
+
+.player-screen .player-heading {
+  min-width: 0;
+  padding-top: 0;
+  text-shadow: 0 2px 12px #000;
+}
+
+.player-screen .player-title {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(25px, 2.35vw, 38px);
+  font-weight: 750;
+  line-height: 1.14;
+  letter-spacing: -.02em;
+}
+
+.player-screen .player-subtitle {
+  margin-top: 5px;
+  color: #e3e3e3;
+  font-size: clamp(17px, 1.55vw, 25px);
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.player-screen .player-subtitle[hidden] {
+  display: none;
+}
+
+.player-screen .player-center-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: clamp(86px, 8.2vw, 132px);
+  height: clamp(86px, 8.2vw, 132px);
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .54);
+  color: #fff;
+  font-size: clamp(42px, 4.2vw, 66px);
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 5px 26px #0003;
+  transition: opacity .15s ease;
+}
+
+.player-screen .player-ui.visible .player-center-hint {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.player-screen .player-center-hint.show {
+  opacity: 1;
+}
+
+.player-screen .player-bottom {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: clamp(18px, 2vw, 34px);
+  width: 100%;
+  min-width: 0;
+}
+
+.player-screen .player-inline-toggle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 clamp(35px, 3.3vw, 52px);
+  width: clamp(35px, 3.3vw, 52px);
+  height: clamp(42px, 4vw, 58px);
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font-size: clamp(33px, 3vw, 48px);
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 2px 8px #000;
+}
+
+.player-screen .player-inline-toggle:focus {
+  outline: 0;
+  border-color: #ffffffaa;
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px #ffffff30;
+}
+
+.player-screen .player-time {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  gap: 8px;
+  white-space: nowrap;
+  color: #fff;
+  font-size: clamp(17px, 1.6vw, 25px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 8px #000;
+}
+
+.player-screen .player-time-separator {
+  color: #fff;
+}
+
+.player-screen .player-progress-bar {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .72);
+  outline: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.player-screen .player-progress-bar.focused,
+.player-screen .player-progress-bar:focus {
+  outline: 2px solid rgba(255, 255, 255, .85);
+  outline-offset: 7px;
+  box-shadow: none;
+}
+
+.player-screen .player-progress-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100%;
+  border-radius: 8px;
+  background: #f20d3d;
+  pointer-events: none;
+}
+
+.player-screen .player-progress-knob {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: clamp(19px, 1.65vw, 28px);
+  height: clamp(19px, 1.65vw, 28px);
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  background: #f20d3d;
+  box-shadow: 0 1px 5px #0005;
+  pointer-events: none;
+}
+
+.player-screen .player-controls,
+.player-screen .player-hint-keys,
+.player-screen .player-progress-wrap {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  .player-screen .player-ui {
+    padding: 24px 28px 34px;
+  }
+  .player-screen .player-bottom {
+    gap: 14px;
+  }
+  .player-screen .player-time {
+    font-size: 16px;
+  }
+}
+
+/* =========================================
+   LOADERS CENTRALIZADOS E GRANDES
+   ========================================= */
+.loading-overlay {
+  width: 100%;
+  min-height: 55vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-column: 1 / -1;
+}
+
+.loading-overlay .spinner {
+  width: 72px;
+  height: 72px;
+  border-width: 6px;
+  border-top-color: var(--red);
+  filter: drop-shadow(0 0 12px #e5093655);
+}
+
+/* Carregamento de página inteira */
+.main-content > .loading-overlay {
+  min-height: calc(100vh - 40px);
+}
+
+/* Carregamento entre páginas do catálogo */
+#catalog-loader,
+#category-loader {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+/* Botão de segurança caso o carregamento automático não seja acionado */
+.catalog-more {
+  display: block;
+  margin: 24px auto 70px;
+  min-width: 190px;
+}
+
+/* Evita que as imagens fiquem deformadas */
+.hero-thumb,
+.card {
+  overflow: hidden;
+}

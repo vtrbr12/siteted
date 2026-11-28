@@ -1,0 +1,84 @@
+/** TEDFLIX TV — catálogo e reprodução */
+import { CONTENT_API } from "../config.js";
+const BASE = CONTENT_API.replace(/\/$/, "");
+
+async function request(path, timeout = 30000) {
+  const url = path.startsWith("http") ? path : `${BASE}${path}`;
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = setTimeout(() => controller?.abort(), timeout);
+  try {
+    const res = await fetch(url, { headers: { Accept: "application/json" }, signal: controller?.signal });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body?.message || body?.error || `HTTP ${res.status}`);
+    return body;
+  } finally { clearTimeout(timer); }
+}
+
+export function imageUrl(value) {
+  const s = String(value || "").trim();
+  return s.startsWith("//") ? `https:${s}` : s;
+}
+export function contentKey(raw = {}) {
+  return String(raw.url || raw.link || raw.pageUrl || raw.page_url || raw.href || raw.playerUrl || raw.slug || raw.id || "").trim();
+}
+export function normalizeItem(raw = {}) {
+  const title = String(raw.title || raw.titulo || raw.name || "Sem título").trim();
+  const type = /serie|series|tv/i.test(String(raw.type || raw.tipo || "")) ? "serie" : "filme";
+  const link = contentKey(raw);
+  return { ...raw, title, titulo: title, type, contentType: type, url: raw.url || link,
+    link, pageUrl: raw.pageUrl || link, poster: imageUrl(raw.poster || raw.cover || raw.imagem || raw.capa || raw.thumb || raw.image),
+    backdrop: imageUrl(raw.backdrop || raw.banner || raw.cover || raw.poster || raw.cover),
+    year: raw.year || raw.ano || "", imdb: raw.imdb || raw.rating || "", overview: raw.overview || raw.synopsis || raw.sinopse || raw.description || "",
+    genres: Array.isArray(raw.genres) ? raw.genres : (raw.genre ? [raw.genre] : []), source: raw.source || "" };
+}
+function list(body) {
+  if (Array.isArray(body)) return body;
+  if (Array.isArray(body?.data)) return body.data;
+  if (Array.isArray(body?.items)) return body.items;
+  if (Array.isArray(body?.results)) return body.results;
+  if (Array.isArray(body?.filmes)) return body.filmes;
+  return [];
+}
+function data(body) { return body?.data && !Array.isArray(body.data) ? body.data : body; }
+async function collection(path) { return list(await request(path)).map(normalizeItem); }
+
+export const getCarrosel = () => collection("/carrosel");
+export const getHomeFilmes = () => collection("/homefilmes");
+export const getHomeSeries = () => collection("/homeseries");
+export const getDestaques = () => collection("/destaques");
+export const getFilmesNovos = () => collection("/filmes-novos");
+export const getFilmes = async ({ page = 1, limit = 200 } = {}) => {
+  const body = await request(`/filmes?page=${page}&limit=${limit}`);
+  const d = data(body); return { items: list(d).map(normalizeItem), total: Number(d?.total || body?.total || 0), page, limit };
+};
+export const getSeries = async ({ page = 1, limit = 200 } = {}) => {
+  const body = await request(`/series?page=${page}&limit=${limit}`);
+  const d = data(body); return { items: list(d).map(normalizeItem), total: Number(d?.total || body?.total || 0), page, limit };
+};
+export const getCategoria = async (slug, { page = 1, limit = 200 } = {}) => {
+  const body = await request(`/${encodeURIComponent(slug)}?page=${page}&limit=${limit}`);
+  const d = data(body); return { items: list(d).map(normalizeItem), total: Number(d?.total || body?.total || 0), page, limit };
+};
+export const search = async (term) => collection(`/searchq?q=${encodeURIComponent(term)}`);
+export const detailPath = (item) => contentKey(item);
+
+export async function getDetalhe(itemOrUrl) {
+  const key = typeof itemOrUrl === "string" ? itemOrUrl : detailPath(itemOrUrl);
+  const body = await request(`/detalhe/v1/${key}`, 30000);
+  const d = body?.data || body?.item || body;
+  const normalized = normalizeItem({ ...(typeof itemOrUrl === "object" ? itemOrUrl : {}), ...d });
+  normalized.playerUrl = d?.playerUrl || itemOrUrl?.playerUrl || "";
+  normalized.episodes = Array.isArray(d?.episodes) ? d.episodes : [];
+  normalized.players = Array.isArray(d?.players) ? d.players : [];
+  normalized.detailType = d?.type || normalized.type;
+  return normalized;
+}
+export async function getPlayV2(itemOrUrl) {
+  const key = typeof itemOrUrl === "string" ? itemOrUrl : detailPath(itemOrUrl);
+  const body = await request(`/play/v2/${key}`, 60000);
+  return { ...body, finalUrl: body?.finalUrl || body?.url || body?.directUrl || "" };
+}
+export async function getPlayV1(playerUrl) {
+  const body = await request(`/play/v1/${playerUrl}`, 60000);
+  return { ...body, finalUrl: body?.finalUrl || body?.url || body?.directUrl || body?.stream || "" };
+}
