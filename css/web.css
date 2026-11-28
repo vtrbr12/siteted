@@ -1,9 +1,9 @@
 /* =========================================
    TEDFLIX — VISUAL REFRESH
-   Hero e catálogo sem cortes no foco
+   Hero, catálogo, vidro e sidebar estilo Netflix
    ========================================= */
 :root {
-  --bg: #000000; /* Alterado para Preto Puro */
+  --bg: #000000; /* Preto Puro */
   --surface: #111216;
   --surface2: #191a20;
   --focus: 0 0 0 2px #ffffff, 0 0 10px rgba(255, 255, 255, 0.3); /* Focus Branco Fino */
@@ -15,16 +15,127 @@ html,
 body,
 #app-root,
 .screen {
-  background: #000000 !important; /* Fundo do site todo preto puro */
+  background: #000000 !important;
 }
 
 .main-content {
-  background: #000000 !important; /* Remove o gradiente escuro antigo */
+  background: #000000 !important;
+  margin-left: 78px; /* Compensa a Sidebar fixa no desktop */
+  min-height: 100vh;
+  transition: margin-left 0.3s ease;
 }
 
 .page {
   padding-bottom: 120px;
   overscroll-behavior: contain;
+}
+
+/* =========================================
+   SIDEBAR (MENU LATERAL) - ESTILO NETFLIX VIDRO
+   ========================================= */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 78px; /* Tamanho fechado (apenas ícones) */
+  padding: 32px 12px 25px;
+  z-index: 999;
+  /* Efeito de Vidro Escuro */
+  background: rgba(10, 10, 10, 0.4) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  transition: width 0.3s ease, background 0.3s ease;
+  overflow: hidden;
+}
+
+.sidebar:hover,
+.sidebar:focus-within {
+  width: 260px; /* Tamanho aberto */
+  background: rgba(10, 10, 10, 0.85) !important; /* Escurece para leitura */
+}
+
+.sidebar-brand {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px 35px;
+  overflow: hidden;
+}
+
+.sidebar-brand img {
+  width: 180px;
+  min-width: 180px;
+  object-fit: contain;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.nav-item {
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 15px;
+  border: 2px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: left;
+  transition: color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.nav-item.active {
+  background: #2b1721;
+  color: #fff;
+}
+
+.nav-item.focused,
+.nav-item:focus {
+  border-color: transparent;
+  box-shadow: var(--focus);
+  color: #fff;
+  transform: translateX(4px);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.nav-icon {
+  font-size: 27px;
+  width: 32px;
+  flex: 0 0 32px;
+  text-align: center;
+}
+
+.nav-label {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.sidebar:hover .nav-label,
+.sidebar:focus-within .nav-label {
+  opacity: 1;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  color: #665a67;
+  font-size: 12px;
+  padding-left: 15px;
+  white-space: nowrap;
+}
+
+.sidebar-footer small {
+  color: var(--red);
 }
 
 /* =========================================
@@ -39,28 +150,22 @@ body,
   border-bottom: none;
 }
 
-@media (max-width: 768px) {
-  .hero { height: 380px; }
-}
-@media (max-width: 480px) {
-  .hero { height: 280px; }
-}
+@media (max-width: 768px) { .hero { height: 380px; } }
+@media (max-width: 480px) { .hero { height: 280px; } }
 
-/* Fundo com Efeito de Zoom Out */
 .hero-bg {
   position: absolute;
   inset: 0;
   z-index: 1;
   background-size: cover;
   background-position: center top;
-  transform: scale(1.04); /* Começa levemente ampliado */
-  transition: transform 8s ease; /* Demora 8 segundos para afastar */
+  transform: scale(1.04);
+  transition: transform 8s ease;
 }
 .hero-bg.animating {
-  transform: scale(1); /* Termina no tamanho real */
+  transform: scale(1);
 }
 
-/* Gradiente preto para o texto aparecer bem */
 .hero-shade {
   position: absolute;
   inset: 0;
@@ -71,7 +176,6 @@ body,
     linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);
 }
 
-/* Textos e Botão */
 .hero-content {
   position: absolute;
   bottom: 48px;
@@ -116,9 +220,7 @@ body,
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-@media (max-width: 480px) {
-  .hero-desc { display: none; }
-}
+@media (max-width: 480px) { .hero-desc { display: none; } }
 
 .hero-play {
   display: inline-flex;
@@ -151,9 +253,7 @@ body,
   display: flex;
   gap: 8px;
 }
-@media (max-width: 768px) {
-  .hero-thumbs { display: none; }
-}
+@media (max-width: 768px) { .hero-thumbs { display: none; } }
 
 .hero-thumb {
   width: 54px;
@@ -187,7 +287,6 @@ body,
   transform: none;
 }
 
-/* Bolinhas (Dots) - APENAS NO MOBILE */
 .hero-dots {
   position: absolute;
   bottom: 12px;
@@ -197,9 +296,7 @@ body,
   display: none;
   gap: 6px;
 }
-@media (max-width: 768px) {
-  .hero-dots { display: flex; }
-}
+@media (max-width: 768px) { .hero-dots { display: flex; } }
 .hero-dot {
   width: 7px;
   height: 7px;
@@ -236,17 +333,16 @@ body,
 .row-scroll::-webkit-scrollbar { height: 4px; }
 .row-scroll::-webkit-scrollbar-thumb { background: #e50914; border-radius: 4px; }
 
-/* Card do Carrossel */
 .row-scroll .card {
   position: relative;
   flex: 0 0 130px;
   width: 130px;
   border-radius: 10px;
   overflow: hidden;
-  background: rgba(20, 20, 20, 0.5); /* Efeito Vidro */
+  background: rgba(20, 20, 20, 0.5);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255,255,255,0.1); /* Borda fina de vidro */
+  border: 1px solid rgba(255,255,255,0.1);
   text-decoration: none;
   color: #fff;
   transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
@@ -259,7 +355,7 @@ body,
   transform: scale(1.04);
   border-color: transparent;
   outline: none;
-  box-shadow: var(--focus); /* Focus branco fino */
+  box-shadow: var(--focus);
   z-index: 5;
 }
 
@@ -316,9 +412,9 @@ body,
   width: 100%;
   max-width: 176px;
   justify-self: center;
-  border: 1px solid rgba(255,255,255,0.1); /* Vidro */
+  border: 1px solid rgba(255,255,255,0.1);
   border-radius: 8px;
-  background: rgba(20, 20, 20, 0.5); /* Vidro */
+  background: rgba(20, 20, 20, 0.5);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   overflow: hidden;
@@ -327,7 +423,7 @@ body,
 .grid-cards .card.focused,
 .grid-cards .card:focus {
   border-color: transparent;
-  box-shadow: var(--focus); /* Focus branco fino */
+  box-shadow: var(--focus);
   transform: none;
   outline: 0;
   z-index: 5;
@@ -365,24 +461,19 @@ body,
    RESPONSIVO
    ========================================= */
 @media (max-width: 900px) {
-  .row-section {
-    padding-inline: 24px;
-  }
-  .grid-cards {
-    padding-inline: 24px;
-  }
+  .main-content { margin-left: 70px; }
+  .sidebar { width: 70px; }
+  .sidebar:hover, .sidebar:focus-within { width: 240px; }
+  .row-section { padding-inline: 24px; }
+  .grid-cards { padding-inline: 24px; }
 }
 
 @media (min-width: 1600px) {
-  :root {
-    --card-width: 176px;
-  }
+  :root { --card-width: 176px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: .01ms !important;
     transition-duration: .01ms !important;
   }
@@ -396,9 +487,7 @@ input {
   user-select: text;
 }
 
-.player-screen video {
-  outline: 0;
-}
+.player-screen video { outline: 0; }
 
 .page-eyebrow {
   display: block;
@@ -419,14 +508,8 @@ input {
   font-size: 15px;
 }
 
-.catalog-note {
-  color: #958c98;
-  font-size: 13px;
-}
-
-.catalog-series .grid-cards {
-  padding-top: 20px;
-}
+.catalog-note { color: #958c98; font-size: 13px; }
+.catalog-series .grid-cards { padding-top: 20px; }
 
 .episode-heading {
   display: flex;
@@ -436,9 +519,7 @@ input {
   margin-bottom: 20px;
 }
 
-.episode-heading h2 {
-  font-size: 26px;
-}
+.episode-heading h2 { font-size: 26px; }
 
 .season-filter {
   display: flex;
@@ -475,7 +556,7 @@ input {
   gap: 12px;
   min-width: 0;
   padding: 15px 16px;
-  background: rgba(20, 20, 20, 0.5); /* Efeito Vidro */
+  background: rgba(20, 20, 20, 0.5);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid #332b35;
@@ -533,7 +614,7 @@ input {
 .player-top .btn-icon {
   width: 52px;
   height: 52px;
-  background: rgba(20, 20, 20, 0.5); /* Efeito Vidro */
+  background: rgba(20, 20, 20, 0.5);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border-color: rgba(255, 255, 255, 0.1);
@@ -559,7 +640,7 @@ input {
   transform: translate(-50%, -50%);
   width: 96px;
   height: 96px;
-  border: 1px solid rgba(255, 255, 255, 0.2); /* Efeito Vidro */
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 50%;
   background: rgba(10, 10, 10, 0.5);
   backdrop-filter: blur(12px);
@@ -573,48 +654,14 @@ input {
   box-shadow: 0 5px 24px #0008;
 }
 
-.player-ui.visible .player-center-hint {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.player-center-hint.show {
-  opacity: 1;
-}
-
-.player-bottom {
-  gap: 11px;
-}
-
-.player-progress-bar {
-  height: 6px;
-  background: #ffffffb3;
-  border: 0;
-  border-radius: 0;
-}
-
-.player-progress-fill {
-  background: #f20d3d;
-  border-radius: 0;
-}
-
-.player-progress-knob {
-  width: 17px;
-  height: 17px;
-  background: #f20d3d;
-  border: 3px solid #fff;
-}
-
-.player-time {
-  color: #fff;
-  font-size: 14px;
-}
-
-.player-controls {
-  gap: 24px;
-  margin-top: -46px;
-  pointer-events: none;
-}
+.player-ui.visible .player-center-hint { opacity: 1; pointer-events: auto; }
+.player-center-hint.show { opacity: 1; }
+.player-bottom { gap: 11px; }
+.player-progress-bar { height: 6px; background: #ffffffb3; border: 0; border-radius: 0; }
+.player-progress-fill { background: #f20d3d; border-radius: 0; }
+.player-progress-knob { width: 17px; height: 17px; background: #f20d3d; border: 3px solid #fff; }
+.player-time { color: #fff; font-size: 14px; }
+.player-controls { gap: 24px; margin-top: -46px; pointer-events: none; }
 
 .player-controls .btn-icon {
   pointer-events: auto;
@@ -627,19 +674,9 @@ input {
   font-size: 14px;
 }
 
-.player-controls .btn-play {
-  display: none;
-}
-
-.player-hint-keys {
-  color: #d2cad3;
-  font-size: 13px;
-  text-shadow: 0 1px 5px #000;
-}
-
-.player-screen {
-  background: #000;
-}
+.player-controls .btn-play { display: none; }
+.player-hint-keys { color: #d2cad3; font-size: 13px; text-shadow: 0 1px 5px #000; }
+.player-screen { background: #000; }
 
 /* =========================================
    TEDFLIX PLAYER — COMPOSIÇÃO DE TV
@@ -671,10 +708,7 @@ input {
   flex-direction: column;
   justify-content: space-between;
   gap: 0;
-  padding:
-    clamp(28px, 3.8vw, 64px)
-    clamp(30px, 3.2vw, 64px)
-    clamp(38px, 4.4vw, 70px);
+  padding: clamp(28px, 3.8vw, 64px) clamp(30px, 3.2vw, 64px) clamp(38px, 4.4vw, 70px);
   opacity: 0;
   pointer-events: none;
   background: linear-gradient(
@@ -688,10 +722,7 @@ input {
   transition: opacity .22s ease;
 }
 
-.player-screen .player-ui.visible {
-  opacity: 1;
-  pointer-events: auto;
-}
+.player-screen .player-ui.visible { opacity: 1; pointer-events: auto; }
 
 .player-screen .player-top {
   display: flex;
@@ -749,9 +780,7 @@ input {
   line-height: 1.25;
 }
 
-.player-screen .player-subtitle[hidden] {
-  display: none;
-}
+.player-screen .player-subtitle[hidden] { display: none; }
 
 .player-screen .player-center-hint {
   position: absolute;
@@ -764,9 +793,9 @@ input {
   height: clamp(86px, 8.2vw, 132px);
   padding: 0;
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 255, 255, 0.2); /* Vidro */
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 50%;
-  background: rgba(10, 10, 10, 0.5); /* Vidro */
+  background: rgba(10, 10, 10, 0.5);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   color: #fff;
@@ -778,14 +807,8 @@ input {
   transition: opacity .15s ease;
 }
 
-.player-screen .player-ui.visible .player-center-hint {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.player-screen .player-center-hint.show {
-  opacity: 1;
-}
+.player-screen .player-ui.visible .player-center-hint { opacity: 1; pointer-events: auto; }
+.player-screen .player-center-hint.show { opacity: 1; }
 
 .player-screen .player-bottom {
   display: flex;
@@ -835,9 +858,7 @@ input {
   text-shadow: 0 2px 8px #000;
 }
 
-.player-screen .player-time-separator {
-  color: #fff;
-}
+.player-screen .player-time-separator { color: #fff; }
 
 .player-screen .player-progress-bar {
   position: relative;
@@ -857,7 +878,7 @@ input {
 
 .player-screen .player-progress-bar.focused,
 .player-screen .player-progress-bar:focus {
-  outline: 2px solid rgba(255, 255, 255, .95); /* Focus branco */
+  outline: 2px solid rgba(255, 255, 255, .95);
   outline-offset: 4px;
   box-shadow: none;
 }
@@ -889,20 +910,12 @@ input {
 
 .player-screen .player-controls,
 .player-screen .player-hint-keys,
-.player-screen .player-progress-wrap {
-  display: none !important;
-}
+.player-screen .player-progress-wrap { display: none !important; }
 
 @media (max-width: 900px) {
-  .player-screen .player-ui {
-    padding: 24px 28px 34px;
-  }
-  .player-screen .player-bottom {
-    gap: 14px;
-  }
-  .player-screen .player-time {
-    font-size: 16px;
-  }
+  .player-screen .player-ui { padding: 24px 28px 34px; }
+  .player-screen .player-bottom { gap: 14px; }
+  .player-screen .player-time { font-size: 16px; }
 }
 
 /* =========================================
@@ -912,8 +925,7 @@ input {
 .toast,
 .config-section, 
 .config-card, 
-.config-item,
-.sidebar {
+.config-item {
   background: rgba(20, 20, 20, 0.6) !important;
   backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
@@ -940,12 +952,8 @@ input {
   filter: drop-shadow(0 0 12px rgba(229, 9, 20, 0.4));
 }
 
-/* Carregamento de página inteira */
-.main-content > .loading-overlay {
-  min-height: calc(100vh - 40px);
-}
+.main-content > .loading-overlay { min-height: calc(100vh - 40px); }
 
-/* Carregamento entre páginas do catálogo */
 #catalog-loader,
 #category-loader {
   display: flex;
@@ -954,14 +962,12 @@ input {
   width: 100%;
 }
 
-/* Botão de segurança caso o carregamento automático não seja acionado */
 .catalog-more {
   display: block;
   margin: 24px auto 70px;
   min-width: 190px;
 }
 
-/* Evita que as imagens fiquem deformadas */
 .hero-thumb,
 .card {
   overflow: hidden;
