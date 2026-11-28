@@ -11,6 +11,11 @@ let currentFocus = null;
 let focusables = [];
 let enabled = true;
 let editingInput = false;
+let lastKeyAt = 0;
+
+function inSidebar(el) {
+  return !!el?.closest?.(".sidebar");
+}
 
 function markHandled(event) {
   event.__tedflixFocusHandled = true;
@@ -89,7 +94,7 @@ export function focusElement(el, scroll = true) {
   if (scroll) {
     try {
       const centerFocused = el.matches?.(".card, .hero-thumb");
-      el.scrollIntoView({ block: centerFocused ? "center" : "nearest", inline: centerFocused ? "center" : "nearest" });
+      el.scrollIntoView({ block: "nearest", inline: centerFocused ? "center" : "nearest" });
     } catch (_) {}
   }
 }
@@ -121,13 +126,18 @@ function getRect(el) {
 function moveSequential(direction) {
   if (!focusables.length) refreshFocusables();
   if (!focusables.length) return null;
-  let index = focusables.indexOf(currentFocus);
+  // o sequencial fica dentro do mesmo grupo (menu ou conteúdo), nunca atravessa
+  const list = !currentFocus
+    ? focusables
+    : focusables.filter((el) => inSidebar(el) === inSidebar(currentFocus));
+  if (!list.length) return null;
+  let index = list.indexOf(currentFocus);
   if (index < 0) index = 0;
   if (direction === "down" || direction === "right") {
-    return index < focusables.length - 1 ? focusables[index + 1] : null;
+    return index < list.length - 1 ? list[index + 1] : null;
   }
   if (direction === "up" || direction === "left") {
-    return index > 0 ? focusables[index - 1] : null;
+    return index > 0 ? list[index - 1] : null;
   }
   return null;
 }
@@ -148,12 +158,36 @@ function findNearest(direction) {
   }
 
   const current = getRect(currentFocus);
+  const fromSidebar = inSidebar(currentFocus);
+  const inHero = !!currentFocus.closest?.("#hero, .hero");
   let best = null;
   let bestScore = Infinity;
 
   for (const el of focusables) {
     if (el === currentFocus) continue;
+    const toSidebar = inSidebar(el);
+
+    // REGRA: do conteúdo, só vai pro menu com ESQUERDA e estando no Hero.
+    // Cima/Baixo/Direita e carrosséis nunca teleportam pro menu.
+    if (!fromSidebar && toSidebar && !(direction === "left" && inHero)) continue;
+
+    // No menu: só Cima/Baixo andam entre os itens; Direita volta pro conteúdo.
+    if (fromSidebar) {
+      if (direction === "left") continue;
+      if (direction === "right" && toSidebar) continue;
+      if ((direction === "up" || direction === "down") && !toSidebar) continue;
+    }
+
     const rect = getRect(el);
+
+    // Saindo do menu pela Direita: pega o item do conteúdo mais alinhado na vertical
+    // (o menu abre e muda de largura, por isso não usa a borda direita dele)
+    if (fromSidebar && direction === "right") {
+      const score = Math.abs(rect.y - current.y) + rect.left * 0.01;
+      if (score < bestScore) { bestScore = score; best = el; }
+      continue;
+    }
+
     let valid = false;
     let primary = 0;
     let secondary = 0;
@@ -240,6 +274,7 @@ export function handleKey(event) {
   const isEnter = key === KEYS.ENTER || key === 13;
   const isUp = key === KEYS.UP || key === 38;
   const isDown = key === KEYS.DOWN || key === 40;
+  lastKeyAt = Date.now();
 
   if (isBack && (editingInput || (isInput(currentFocus) && document.activeElement === currentFocus))) {
     event.preventDefault();
@@ -312,7 +347,10 @@ export function initFocusSystem() {
   let lx = -1, ly = -1;
   document.addEventListener("mousemove", (event) => {
     if (event.clientX === lx && event.clientY === ly) return;
+    const moved = Math.abs(event.clientX - lx) + Math.abs(event.clientY - ly);
     lx = event.clientX; ly = event.clientY;
+    // ignora mouse parado/tremido e logo após apertar tecla do controle
+    if (moved < 4 || Date.now() - lastKeyAt < 1500) return;
     if (!enabled || editingInput) return;
     const el = event.target?.closest?.("[data-focusable]");
     if (!el || el === currentFocus || isInput(el)) return;
