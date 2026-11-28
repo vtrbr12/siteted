@@ -38,10 +38,9 @@ body,
   top: 0;
   left: 0;
   height: 100vh;
-  width: 78px; /* Tamanho fechado (apenas ícones) */
-  padding: 32px 12px 25px;
+  width: 78px;
+  padding: 32px 0 25px; /* Removido o padding lateral para centralizar o ícone */
   z-index: 999;
-  /* Efeito de Vidro Escuro */
   background: rgba(10, 10, 10, 0.4) !important;
   backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
@@ -54,15 +53,15 @@ body,
 
 .sidebar:hover,
 .sidebar:focus-within {
-  width: 260px; /* Tamanho aberto */
-  background: rgba(10, 10, 10, 0.85) !important; /* Escurece para leitura */
+  width: 260px;
+  background: rgba(10, 10, 10, 0.85) !important;
 }
 
 .sidebar-brand {
   height: 60px;
   display: flex;
   align-items: center;
-  padding: 0 12px 35px;
+  padding: 0 12px 35px 20px;
   overflow: hidden;
 }
 
@@ -83,9 +82,8 @@ body,
   height: 58px;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 0 15px;
-  border: 2px solid transparent;
+  padding: 0;
+  border: none;
   border-radius: 11px;
   background: transparent;
   color: var(--muted);
@@ -100,25 +98,51 @@ body,
   color: #fff;
 }
 
+/* --- AQUI ESTÁ A CORREÇÃO DO CÍRCULO --- */
+/* Remove a caixa e cria um círculo perfeito em volta do ícone */
 .nav-item.focused,
 .nav-item:focus {
-  border-color: transparent;
-  box-shadow: var(--focus);
+  border-color: transparent !important;
+  background: transparent;
   color: #fff;
-  transform: translateX(4px);
-  background: rgba(255, 255, 255, 0.1);
+  outline: none !important;
+  box-shadow: none !important; /* Remove o quadrado */
 }
 
-.nav-icon {
-  font-size: 27px;
-  width: 32px;
-  flex: 0 0 32px;
-  text-align: center;
+/* Cria o círculo em volta do ícone */
+.nav-item.focused .nav-icon,
+.nav-item:focus .nav-icon {
+  background: #ffffff;
+  color: #000;
+  border-radius: 50%; /* Círculo perfeito */
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  transition: all 0.2s ease;
+}
+
+/* Ajusta o ícone interno para não ficar gigante no círculo */
+.nav-item .nav-icon {
+  font-size: 24px;
+  width: 42px;
+  flex: 0 0 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto; /* Centraliza no modo fechado */
+}
+
+.nav-item.active .nav-icon {
+  background: transparent;
+  color: #fff;
 }
 
 .nav-label {
   opacity: 0;
   transition: opacity 0.2s;
+  margin-left: 18px;
 }
 
 .sidebar:hover .nav-label,
@@ -126,11 +150,24 @@ body,
   opacity: 1;
 }
 
+/* Quando o menu abre, o ícone volta a ficar alinhado à esquerda e perde o círculo branco (opcional) */
+.sidebar:hover .nav-item .nav-icon,
+.sidebar:focus-within .nav-item .nav-icon {
+  margin: 0;
+}
+
+.sidebar:hover .nav-item.focused .nav-icon,
+.sidebar:focus-within .nav-item.focused .nav-icon {
+  background: transparent;
+  color: #fff;
+}
+/* --------------------------------------- */
+
 .sidebar-footer {
   margin-top: auto;
   color: #665a67;
   font-size: 12px;
-  padding-left: 15px;
+  padding-left: 20px;
   white-space: nowrap;
 }
 
