@@ -14,9 +14,13 @@ async function request(path, timeout = 30000) {
   } finally { clearTimeout(timer); }
 }
 
-export function imageUrl(value) {
+export function imageUrl(value, size = "w780") {
   const s = String(value || "").trim();
-  return s.startsWith("//") ? `https:${s}` : s;
+  const absolute = s.startsWith("//") ? `https:${s}` : s;
+  return absolute.replace(
+    /(https?:\/\/image\.tmdb\.org\/t\/p\/)(?:w\d+|original)(\/)/i,
+    `$1${size}$2`
+  );
 }
 export function contentKey(raw = {}) {
   return String(raw.url || raw.link || raw.pageUrl || raw.page_url || raw.href || raw.playerUrl || raw.slug || raw.id || "").trim();
@@ -27,7 +31,7 @@ export function normalizeItem(raw = {}) {
   const link = contentKey(raw);
   return { ...raw, title, titulo: title, type, contentType: type, url: raw.url || link,
     link, pageUrl: raw.pageUrl || link, poster: imageUrl(raw.poster || raw.cover || raw.imagem || raw.capa || raw.thumb || raw.image),
-    backdrop: imageUrl(raw.backdrop || raw.banner || raw.cover || raw.poster || raw.cover),
+    backdrop: imageUrl(raw.backdrop || raw.banner || raw.cover || raw.poster || raw.cover, "w1280"),
     year: raw.year || raw.ano || "", imdb: raw.imdb || raw.rating || "", overview: raw.overview || raw.synopsis || raw.sinopse || raw.description || "",
     genres: Array.isArray(raw.genres) ? raw.genres : (raw.genre ? [raw.genre] : []), source: raw.source || "" };
 }
