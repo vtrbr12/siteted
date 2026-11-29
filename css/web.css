@@ -1163,3 +1163,148 @@ input {
     height: clamp(300px, 48vw, 430px);
   }
 }
+
+
+/* Ajustes de navegação por controle remoto e apresentação em TV */
+.row-section,
+.pluto-row {
+  scroll-margin-block: 42vh;
+}
+
+.row-scroll .card-poster {
+  image-rendering: auto;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+.sidebar.is-open {
+  width: 260px;
+  flex-basis: 260px;
+  background: rgba(8, 8, 10, .96) !important;
+  z-index: 1000;
+}
+
+.sidebar.is-open .nav-label {
+  opacity: 1;
+}
+
+.sidebar .sidebar-logo-expanded {
+  display: none;
+}
+
+.sidebar:hover .sidebar-logo-compact,
+.sidebar.is-open .sidebar-logo-compact {
+  display: none;
+}
+
+.sidebar:hover .sidebar-logo-expanded,
+.sidebar.is-open .sidebar-logo-expanded {
+  display: block;
+  width: 205px;
+  height: auto;
+  max-width: 205px;
+}
+
+.sidebar .sidebar-logo-compact {
+  display: block;
+  width: 58px;
+  height: 58px;
+  max-width: 58px;
+  object-fit: contain;
+}
+
+.pluto-scroller {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  padding: 12px 12px 20px;
+  scroll-padding-inline: 24px;
+  scroll-behavior: smooth;
+}
+
+.pluto-channel-card {
+  flex: 0 0 clamp(132px, 11vw, 190px);
+  min-height: 150px;
+  padding: 16px 12px;
+  background: #111216;
+}
+
+.pluto-channel-card .canal-card-logo {
+  width: 100%;
+  height: 90px;
+  object-fit: contain;
+}
+
+.player-screen .player-progress-bar {
+  display: block !important;
+  flex: 1 1 auto;
+  min-width: 120px;
+  height: 10px;
+  cursor: default;
+  touch-action: none;
+}
+
+.player-screen .player-progress-bar.focused,
+.player-screen .player-progress-bar:focus {
+  outline: 3px solid #fff;
+  outline-offset: 7px;
+  box-shadow: 0 0 0 7px #e5093655;
+}
+
+.player-screen .player-loading {
+  z-index: 5;
+  pointer-events: none;
+  background: rgba(0, 0, 0, .88);
+}
+
+.player-screen .player-bottom {
+  gap: clamp(18px, 3vw, 48px);
+  padding: 0 1vw;
+}
+
+#screen-main .sidebar:focus-within.is-open:not(:hover) {
+  width: 260px;
+  flex-basis: 260px;
+}
+
+#screen-main .sidebar:focus-within.is-open:not(:hover) .nav-label {
+  opacity: 1;
+}
+
+#screen-main .sidebar:focus-within.is-open:not(:hover) .nav-item .nav-icon {
+  margin: 0;
+}
+
+#player-playpause {
+  width: clamp(64px, 5vw, 92px);
+  height: clamp(64px, 5vw, 92px);
+  flex: 0 0 auto;
+  font-size: clamp(28px, 2.3vw, 40px);
+  border-radius: 50%;
+}
+
+#player-fullscreen {
+  display: none !important;
+}
+
+.page {
+  padding-bottom: max(120px, 48vh);
+}
+
+@media (min-width: 1101px) {
+  .splash-logo { width: clamp(320px, 29vw, 460px); }
+  .auth-logo { width: clamp(300px, 25vw, 410px); }
+  .sidebar .nav-icon {
+    width: 50px;
+    flex-basis: 50px;
+    height: 50px;
+    font-size: clamp(32px, 2.1vw, 42px);
+  }
+  .sidebar .nav-item { height: 68px; }
+  .sidebar .sidebar-brand { height: 74px; }
+  .sidebar .sidebar-logo-compact { width: 64px; height: 64px; max-width: 64px; }
+  .sidebar:hover .sidebar-logo-expanded,
+  .sidebar.is-open .sidebar-logo-expanded { width: 226px; max-width: 226px; }
+  .player-ui { padding: 3vh 4vw 4vh; }
+  .player-screen .player-title { font-size: clamp(30px, 2.5vw, 46px); }
+}
