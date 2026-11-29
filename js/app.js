@@ -21,8 +21,8 @@ const state = {
   search: "",
   searchResults: [],
   catalog: {
-    filmes: { page: 0, items: [], total: 0, loading: false, hasMore: true },
-    series: { page: 0, items: [], total: 0, loading: false, hasMore: true }
+    filmes: { page: 0, apiPage: 0, items: [], total: 0, loading: false, hasMore: true },
+    series: { page: 0, apiPage: 0, items: [], total: 0, loading: false, hasMore: true }
   }
 };
 
@@ -316,7 +316,7 @@ function makeCard(item, click) {
 function fillRow(id, items) {
   const r = $(id);
   if (!r) return;
-  items.slice(0, 18).forEach(x => r.appendChild(makeCard(x, openDetail)));
+  items.forEach(x => r.appendChild(makeCard(x, openDetail)));
 }
 
 /* ✅ CORRIGIDO: bindAutoLoad agora só registra listeners uma vez por grid
@@ -331,21 +331,21 @@ function bindAutoLoad(grid, loadNext) {
   if (grid._autoLoadBound) return;
   grid._autoLoadBound = true;
 
-  const checkLastRow = (event) => {
+  const checkLastRow = event => {
     const card = event.target.closest?.(".card");
     if (!card || !grid.contains(card)) return;
 
-    const cards = [...grid.querySelectorAll(".card")];
+    const cards = Array.from(grid.querySelectorAll(".card"));
     if (!cards.length) return;
 
-    const lastRowTop = Math.max(...cards.map(item => item.offsetTop));
-    if (card.offsetTop >= lastRowTop - 3) {
+    const cardTop = card.getBoundingClientRect().top;
+    const lastRowTop = Math.max(...cards.map(item => item.getBoundingClientRect().top));
+    if (cardTop >= lastRowTop - Math.max(6, card.getBoundingClientRect().height * 0.15)) {
       grid._autoLoadNext?.();
     }
   };
 
   grid.addEventListener("focusin", checkLastRow);
-  grid.addEventListener("pointerover", checkLastRow);
 }
 
 /* =========================================
@@ -462,20 +462,39 @@ function renderHero() {
     .join("");
 
   const thumbs = $("hero-thumbs");
-  thumbs.innerHTML = "";
-  state.carousel.slice(0, 10).forEach((item, i) => {
-    const b = document.createElement("button");
-    b.className = `hero-thumb ${i === state.carouselIndex ? "active" : ""}`;
-    b.dataset.focusable = "";
-    b.setAttribute("aria-label", `Selecionar ${item.title || "destaque"}`);
-    b.innerHTML = `<img src="${esc(img(item.poster || item.cover || item.backdrop))}" alt="">`;
-    b.onclick = () => {
+  const thumbItems = state.carousel.slice(0, 10);
+  let thumbButtons = Array.from(thumbs.querySelectorAll(".hero-thumb"));
+  const focusedThumb = thumbs.contains(Focus.getCurrent()) ? thumbButtons.indexOf(Focus.getCurrent()) : -1;
+
+  if (thumbButtons.length !== thumbItems.length) {
+    thumbs.innerHTML = "";
+    thumbButtons = thumbItems.map(() => {
+      const button = document.createElement("button");
+      button.className = "hero-thumb";
+      button.dataset.focusable = "";
+      button.innerHTML = '<img alt="">';
+      thumbs.appendChild(button);
+      return button;
+    });
+  }
+
+  thumbItems.forEach((item, i) => {
+    const button = thumbButtons[i];
+    const poster = img(item.poster || item.cover || item.backdrop);
+    button.classList.toggle("active", i === state.carouselIndex);
+    button.setAttribute("aria-label", `Selecionar ${item.title || "destaque"}`);
+    const image = button.querySelector("img");
+    if (image.getAttribute("src") !== poster) image.src = poster;
+    button.onclick = () => {
       state.carouselIndex = i;
       renderHero();
       Focus.focusElement(document.querySelectorAll("#hero-thumbs .hero-thumb")[i]);
     };
-    thumbs.appendChild(b);
   });
+
+  if (focusedThumb >= 0 && thumbButtons[focusedThumb]) {
+    Focus.focusElement(thumbButtons[focusedThumb], false);
+  }
 
   hero.onclick = event => {
     if (event.target.closest("button")) return;
@@ -488,6 +507,7 @@ function startCarousel() {
   clearInterval(state.carouselTimer);
   if (state.carousel.length < 2) return;
   state.carouselTimer = setInterval(() => {
+    if ($("hero")?.contains(Focus.getCurrent())) return;
     state.carouselIndex = (state.carouselIndex + 1) % state.carousel.length;
     renderHero();
   }, 6500);
@@ -536,82 +556,74 @@ async function loadCatalogPage(type, pageNo, root) {
   if (pageNo === 1) {
     c.items = [];
     c.page = 0;
+    c.apiPage = 0;
     c.total = 0;
     c.hasMore = true;
   }
 
   const grid = root.querySelector("#catalog-grid");
-  const target = pageNo === 1
-    ? grid
-    : root.querySelector("#catalog-loader");
+  const target = root.querySelector("#catalog-loader");
 
-  if (pageNo > 1) target.innerHTML = loader();
+  if (pageNo === 1) grid.innerHTML = "";
+  if (pageNo > 1 && target) target.innerHTML = loader();
 
   try {
-    const r = type === "filmes"
-      ? await Content.getFilmes({ page: pageNo, limit: 200 })
-      : await Content.getSeries({ page: pageNo, limit: 200 });
+    const added = [];
+    while (added.length < 200 && c.hasMore) {
+      const requestedPage = c.apiPage + 1;
+      const r = type === "filmes"
+        ? await Content.getFilmes({ page: requestedPage, limit: 200 })
+        : await Content.getSeries({ page: requestedPage, limit: 200 });
+      const received = Array.isArray(r.items) ? r.items : [];
+      const existing = new Set(c.items.map(contentId).filter(Boolean));
+      const unique = [];
 
-    const received = Array.isArray(r.items) ? r.items : [];
-    const existing = new Set(c.items.map(contentId));
+      for (const item of received) {
+        const key = contentId(item);
+        if (key && existing.has(key)) continue;
+        if (key) existing.add(key);
+        unique.push(item);
+        if (added.length + unique.length >= 200) break;
+      }
 
-    const unique = received.filter(item => {
-      const key = contentId(item);
-      if (!key || existing.has(key)) return false;
-      existing.add(key);
-      return true;
-    });
+      c.apiPage = Number(r.page) || requestedPage;
+      c.total = Number(r.total) || c.total;
+      c.page = pageNo;
+      c.items.push(...unique);
+      added.push(...unique);
+      unique.forEach(item => grid.appendChild(makeCard(item, openDetail)));
 
-    if (pageNo === 1) grid.innerHTML = "";
+      c.hasMore = Boolean(r.hasMore);
+      if (!received.length || (c.total > 0 && c.items.length >= c.total)) c.hasMore = false;
+    }
 
-    unique.forEach(item => {
-      grid.appendChild(makeCard(item, openDetail));
-    });
-
-    c.page = pageNo;
-    c.items.push(...unique);
-    c.total = r.total;
-
-    c.hasMore =
-      received.length >= 200 &&
-      (r.total === 0 || c.items.length < r.total);
-
-    root.querySelector("#catalog-count").textContent =
-      r.total
-        ? `${c.items.length} de ${r.total} títulos`
+    const count = root.querySelector("#catalog-count");
+    if (count) {
+      count.textContent = c.total
+        ? `${c.items.length} de ${c.total} títulos`
         : `${c.items.length} títulos carregados`;
+    }
 
-    target.innerHTML = "";
+    if (!c.items.length) {
+      grid.innerHTML = '<div class="empty-state">Nenhum título encontrado.</div>';
+    }
+    if (target) target.innerHTML = "";
 
     if (c.hasMore) {
-      const loadNext = () => {
-        if (!c.loading && c.hasMore) {
-          loadCatalogPage(type, c.page + 1, root);
-        }
-      };
-
-      const more = document.createElement("button");
-      more.className = "btn btn-secondary catalog-more";
-      more.dataset.focusable = "";
-      more.textContent = "Carregar mais 200";
-      /* ✅ CORRIGIDO: removido more.onfocus (evita dupla chamada com bindAutoLoad) */
-      more.onclick = loadNext;
-
-      target.appendChild(more);
-
-      bindAutoLoad(grid, loadNext);
+      bindAutoLoad(grid, () => loadCatalogPage(type, c.page + 1, root));
     }
 
     Focus.refreshFocusables();
 
   } catch (e) {
-    if (pageNo === 1) {
+    if (!c.items.length) {
       grid.innerHTML =
         `<div class="empty-state">${esc(e.message || "Falha ao carregar catálogo")}</div>`;
     } else {
-      toast("Não foi possível carregar mais títulos");
+      toast("Não foi possível carregar os próximos títulos");
     }
   } finally {
+    if (target) target.innerHTML = "";
     c.loading = false;
   }
 }
@@ -675,6 +687,7 @@ async function openCategory(cat) {
 
   const pager = {
     page: 0,
+    apiPage: 0,
     items: [],
     total: 0,
     loading: false,
@@ -688,72 +701,65 @@ async function openCategory(cat) {
 
     pager.loading = true;
 
-    const nextPage = pager.page + 1;
-    const target = $("category-loader");
+    const batchPage = pager.page + 1;
+    const target = root.querySelector("#category-loader");
 
-    if (nextPage > 1) target.innerHTML = loader();
+    if (batchPage > 1 && target) target.innerHTML = loader();
 
     try {
-      const r = await Content.getCategoria(cat.slug, {
-        page: nextPage,
-        limit: 200
-      });
+      if (batchPage === 1) grid.innerHTML = "";
+      while (pager.items.length < batchPage * 200 && pager.hasMore) {
+        const requestedPage = pager.apiPage + 1;
+        const r = await Content.getCategoria(cat.slug, { page: requestedPage, limit: 200 });
+        const received = Array.isArray(r.items) ? r.items : [];
+        const existing = new Set(pager.items.map(contentId).filter(Boolean));
+        const unique = [];
 
-      const received = Array.isArray(r.items) ? r.items : [];
-      const existing = new Set(pager.items.map(contentId));
+        for (const item of received) {
+          const key = contentId(item);
+          if (key && existing.has(key)) continue;
+          if (key) existing.add(key);
+          unique.push(item);
+          if (pager.items.length + unique.length >= batchPage * 200) break;
+        }
 
-      const unique = received.filter(item => {
-        const key = contentId(item);
-        if (!key || existing.has(key)) return false;
-        existing.add(key);
-        return true;
-      });
+        pager.apiPage = Number(r.page) || requestedPage;
+        pager.total = Number(r.total) || pager.total;
+        pager.page = batchPage;
+        pager.items.push(...unique);
+        unique.forEach(item => grid.appendChild(makeCard(item, openDetail)));
 
-      if (nextPage === 1) grid.innerHTML = "";
-
-      unique.forEach(item => {
-        grid.appendChild(makeCard(item, openDetail));
-      });
-
-      pager.page = nextPage;
-      pager.items.push(...unique);
-      pager.total = r.total;
-
-      pager.hasMore =
-        received.length >= 200 &&
-        (r.total === 0 || pager.items.length < r.total);
-
-      $("category-count").textContent = r.total
-        ? `${pager.items.length} de ${r.total} títulos`
-        : `${pager.items.length} títulos carregados`;
-
-      target.innerHTML = "";
-
-      if (pager.hasMore) {
-        const more = document.createElement("button");
-        more.className = "btn btn-secondary catalog-more";
-        more.dataset.focusable = "";
-        more.textContent = "Carregar mais 200";
-        /* ✅ CORRIGIDO: removido more.onfocus (evita dupla chamada com bindAutoLoad) */
-        more.onclick = loadNextCategoryPage;
-
-        target.appendChild(more);
-
-        bindAutoLoad(grid, loadNextCategoryPage);
+        pager.hasMore = Boolean(r.hasMore);
+        if (!received.length || (pager.total > 0 && pager.items.length >= pager.total)) {
+          pager.hasMore = false;
+        }
       }
+
+      const count = root.querySelector("#category-count");
+      if (count) {
+        count.textContent = pager.total
+          ? `${pager.items.length} de ${pager.total} títulos`
+          : `${pager.items.length} títulos carregados`;
+      }
+
+      if (!pager.items.length) grid.innerHTML = '<div class="empty-state">Nenhum título encontrado.</div>';
+      if (target) target.innerHTML = "";
+
+      if (pager.hasMore) bindAutoLoad(grid, loadNextCategoryPage);
 
       Focus.refreshFocusables();
 
-      if (nextPage === 1) focusFirst(root);
+      if (batchPage === 1) focusFirst(grid);
 
     } catch (e) {
-      if (nextPage === 1) {
+      if (!pager.items.length) {
         grid.innerHTML =
           `<div class="empty-state">${esc(e.message || "Falha ao carregar categoria")}</div>`;
       } else {
         toast("Não foi possível carregar mais títulos");
       }
     } finally {
+      if (target) target.innerHTML = "";
       pager.loading = false;
     }
   }
@@ -886,6 +892,7 @@ async function toggleFavoriteFor(item, button) {
    ========================================= */
 async function openDetail(item) {
   const main = $("main-content");
+  clearInterval(state.carouselTimer);
   state.previousPage = state.page;
   main.innerHTML = loader();
   let d = item;
