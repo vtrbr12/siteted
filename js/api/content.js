@@ -23,7 +23,7 @@ export function contentKey(raw = {}) {
 }
 export function normalizeItem(raw = {}) {
   const title = String(raw.title || raw.titulo || raw.name || "Sem título").trim();
-  const type = /serie|series|tv/i.test(String(raw.type || raw.tipo || "")) ? "serie" : "filme";
+  const type = /serie|series|tv/i.test(String(raw.type || raw.tipo || raw.contentType || "")) ? "serie" : "filme";
   const link = contentKey(raw);
   return { ...raw, title, titulo: title, type, contentType: type, url: raw.url || link,
     link, pageUrl: raw.pageUrl || link, poster: imageUrl(raw.poster || raw.cover || raw.imagem || raw.capa || raw.thumb || raw.image),
@@ -31,15 +31,68 @@ export function normalizeItem(raw = {}) {
     year: raw.year || raw.ano || "", imdb: raw.imdb || raw.rating || "", overview: raw.overview || raw.synopsis || raw.sinopse || raw.description || "",
     genres: Array.isArray(raw.genres) ? raw.genres : (raw.genre ? [raw.genre] : []), source: raw.source || "" };
 }
-function list(body) {
+function list(body, depth = 0) {
   if (Array.isArray(body)) return body;
-  if (Array.isArray(body?.data)) return body.data;
-  if (Array.isArray(body?.items)) return body.items;
-  if (Array.isArray(body?.results)) return body.results;
-  if (Array.isArray(body?.filmes)) return body.filmes;
+  if (!body || typeof body !== "object" || depth > 4) return [];
+  for (const key of ["items", "results", "filmes", "series", "movies", "content", "records"]) {
+    if (Array.isArray(body[key])) return body[key];
+  }
+  for (const key of ["data", "result", "payload", "response"]) {
+    const nested = list(body[key], depth + 1);
+    if (nested.length) return nested;
+  }
   return [];
 }
-function data(body) { return body?.data && !Array.isArray(body.data) ? body.data : body; }
+
+function pageMetadata(body, requestedPage, requestedLimit, itemCount) {
+  const sources = [
+    body?.pagination,
+    body?.meta,
+    body?.data?.pagination,
+    body?.data?.meta,
+    body?.data,
+    body
+  ].filter(value => value && typeof value === "object" && !Array.isArray(value));
+
+  const numberFrom = keys => {
+    for (const source of sources) {
+      for (const key of keys) {
+        const value = Number(source[key]);
+        if (Number.isFinite(value) && value >= 0) return value;
+      }
+    }
+    return 0;
+  };
+  const booleanFrom = keys => {
+    for (const source of sources) {
+      for (const key of keys) {
+        if (typeof source[key] === "boolean") return source[key];
+      }
+    }
+    return null;
+  };
+
+  const page = numberFrom(["page", "currentPage", "current_page"]) || requestedPage;
+  const limit = numberFrom(["limit", "perPage", "per_page", "pageSize", "page_size"]) || requestedLimit;
+  const total = numberFrom(["total", "totalItems", "total_items", "count"]);
+  const totalPages = numberFrom(["totalPages", "total_pages", "lastPage", "last_page"]);
+  const explicitHasMore = booleanFrom(["hasNext", "hasMore", "has_next", "has_more"]);
+  const hasMore = explicitHasMore !== null
+    ? explicitHasMore
+    : totalPages > 0
+      ? page < totalPages
+      : total > 0
+        ? page * limit < total
+        : itemCount >= limit && itemCount > 0;
+
+  return { page, limit, total, totalPages, hasMore };
+}
+
+function paginated(body, requestedPage, requestedLimit) {
+  const items = list(body).map(normalizeItem);
+  return { items, ...pageMetadata(body, requestedPage, requestedLimit, items.length) };
+}
+
 async function collection(path) { return list(await request(path)).map(normalizeItem); }
 
 export const getCarrosel = () => collection("/carrosel");
@@ -47,18 +100,12 @@ export const getHomeFilmes = () => collection("/homefilmes");
 export const getHomeSeries = () => collection("/homeseries");
 export const getDestaques = () => collection("/destaques");
 export const getFilmesNovos = () => collection("/filmes-novos");
-export const getFilmes = async ({ page = 1, limit = 200 } = {}) => {
-  const body = await request(`/filmes?page=${page}&limit=${limit}`);
-  const d = data(body); return { items: list(d).map(normalizeItem), total: Number(d?.total || body?.total || 0), page, limit };
-};
-export const getSeries = async ({ page = 1, limit = 200 } = {}) => {
-  const body = await request(`/series?page=${page}&limit=${limit}`);
-  const d = data(body); return { items: list(d).map(normalizeItem), total: Number(d?.total || body?.total || 0), page, limit };
-};
-export const getCategoria = async (slug, { page = 1, limit = 200 } = {}) => {
-  const body = await request(`/${encodeURIComponent(slug)}?page=${page}&limit=${limit}`);
-  const d = data(body); return { items: list(d).map(normalizeItem), total: Number(d?.total || body?.total || 0), page, limit };
-};
+export const getFilmes = async ({ page = 1, limit = 200 } = {}) =>
+  paginated(await request(`/filmes?page=${page}&limit=${limit}`), page, limit);
+export const getSeries = async ({ page = 1, limit = 200 } = {}) =>
+  paginated(await request(`/series?page=${page}&limit=${limit}`), page, limit);
+export const getCategoria = async (slug, { page = 1, limit = 200 } = {}) =>
+  paginated(await request(`/${encodeURIComponent(slug)}?page=${page}&limit=${limit}`), page, limit);
 export const search = async (term) => collection(`/searchq?q=${encodeURIComponent(term)}`);
 export const detailPath = (item) => contentKey(item);
 
