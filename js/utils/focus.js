@@ -82,7 +82,7 @@ export function focusElement(el, scroll = true) {
   if (scroll) {
     try {
       const centerFocused = el.matches?.(".card, .hero-thumb");
-      el.scrollIntoView({ block: centerFocused ? "center" : "nearest", inline: centerFocused ? "center" : "nearest" });
+      el.scrollIntoView({ block: "nearest", inline: centerFocused ? "center" : "nearest" });
     } catch (_) {}
   }
 }
@@ -125,6 +125,37 @@ function moveSequential(direction) {
   return null;
 }
 
+function directionalCandidates(direction) {
+  if (!currentFocus) return focusables;
+
+  const carousel = currentFocus.closest?.(".row-scroll, .pluto-scroller");
+  if (carousel && (direction === "left" || direction === "right")) {
+    return Array.from(carousel.querySelectorAll("[data-focusable]")).filter(isVisible);
+  }
+
+  const boundedGroups = [
+    ".grid-cards", ".category-grid", ".keyboard", ".profiles-grid",
+    ".sidebar-nav", ".hero-thumbs", ".detail-actions", ".episode-grid",
+    ".canais-grid", ".history"
+  ];
+  const group = currentFocus.closest?.(boundedGroups.join(", "));
+  if (group) return Array.from(group.querySelectorAll("[data-focusable]")).filter(isVisible);
+
+  const content = currentFocus.closest?.("#main-content");
+  if (content) return Array.from(content.querySelectorAll("[data-focusable]")).filter(isVisible);
+
+  const sidebar = currentFocus.closest?.(".sidebar");
+  if (sidebar) return Array.from(sidebar.querySelectorAll(".sidebar-nav [data-focusable]")).filter(isVisible);
+
+  const screen = currentFocus.closest?.(".screen.active");
+  if (screen) {
+    return Array.from(screen.querySelectorAll("[data-focusable]"))
+      .filter(el => !el.closest(".sidebar") && isVisible(el));
+  }
+
+  return focusables.filter(el => !el.closest(".sidebar"));
+}
+
 function findNearest(direction) {
   if (!currentFocus || !focusables.length) {
     refreshFocusables();
@@ -134,8 +165,9 @@ function findNearest(direction) {
   const current = getRect(currentFocus);
   let best = null;
   let bestScore = Infinity;
+  const candidates = directionalCandidates(direction);
 
-  for (const el of focusables) {
+  for (const el of candidates) {
     if (el === currentFocus) continue;
     const rect = getRect(el);
     let valid = false;
@@ -175,11 +207,7 @@ function findNearest(direction) {
 
   if (best) return best;
   
-  if (direction === "up" || direction === "down") {
-    return moveSequential(direction);
-  }
-  
-  return null; 
+  return null;
 }
 
 function leaveEditing() {
