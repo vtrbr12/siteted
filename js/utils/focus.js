@@ -1,6 +1,7 @@
 import { KEYS } from "../config.js";
 
 let currentFocus = null;
+let lastMainContentFocus = null;
 let focusables = [];
 let enabled = true;
 let editingInput = false;
@@ -61,6 +62,10 @@ function clearVisualFocus(el) {
 export function focusElement(el, scroll = true) {
   if (!el || !isVisible(el)) return;
 
+  if (currentFocus?.closest?.("#main-content") && !currentFocus.closest(".sidebar")) {
+    lastMainContentFocus = currentFocus;
+  }
+
   if (currentFocus && currentFocus !== el) {
     if (isInput(currentFocus)) {
       try { currentFocus.blur(); } catch (_) {}
@@ -81,7 +86,18 @@ export function focusElement(el, scroll = true) {
 
   if (scroll) {
     try {
-      const centerFocused = el.matches?.(".card, .hero-thumb");
+      const carousel = el.closest?.(".row-scroll, .pluto-scroller");
+      const section = carousel?.closest(".row-section, .pluto-row");
+      const page = section?.closest(".page");
+      if (section && page) {
+        const pageRect = page.getBoundingClientRect();
+        const sectionRect = section.getBoundingClientRect();
+        const targetTop = page.scrollTop + sectionRect.top - pageRect.top - (page.clientHeight - sectionRect.height) / 2;
+        page.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+      } else if (section) {
+        section.scrollIntoView({ block: "center", inline: "nearest" });
+      }
+      const centerFocused = el.matches?.(".card, .hero-thumb, .pluto-card");
       el.scrollIntoView({ block: "nearest", inline: centerFocused ? "center" : "nearest" });
     } catch (_) {}
   }
@@ -206,6 +222,27 @@ function findNearest(direction) {
   }
 
   if (best) return best;
+
+  if (direction === "left" && currentFocus?.matches?.(".card") && currentFocus.closest("#main-content")) {
+    const group = currentFocus.closest(".row-scroll, .grid-cards, .category-grid, .canais-grid, .pluto-scroller");
+    const rect = currentFocus.getBoundingClientRect();
+    const hasLeftNeighbor = group && Array.from(group.querySelectorAll("[data-focusable]"))
+      .some(el => el !== currentFocus && isVisible(el) && (() => {
+        const r = el.getBoundingClientRect();
+        return r.right <= rect.left + 12 && r.bottom > rect.top + 20 && r.top < rect.bottom - 20;
+      })());
+    if (group && !hasLeftNeighbor) {
+      const nav = document.querySelector(`.nav-item[data-page="${document.querySelector(".nav-item.active")?.dataset.page || "home"}"]`);
+      if (nav && isVisible(nav)) return nav;
+    }
+  }
+
+  if (direction === "right" && currentFocus?.closest?.(".sidebar-nav")) {
+    if (lastMainContentFocus?.isConnected && isVisible(lastMainContentFocus)) return lastMainContentFocus;
+    const main = document.querySelector("#main-content");
+    const first = main?.querySelector(".card[data-focusable], .category-tile[data-focusable], .episode[data-focusable], .btn[data-focusable], #hero[data-focusable]");
+    if (first && isVisible(first)) return first;
+  }
   
   return null;
 }
@@ -343,6 +380,8 @@ export function initFocusSystem() {
   document.addEventListener("focusin", (event) => {
     const el = event.target;
     if (!el.hasAttribute || !el.hasAttribute("data-focusable")) return;
+    document.querySelectorAll(".sidebar.is-open").forEach(sidebar => sidebar.classList.remove("is-open"));
+    if (el.closest?.(".sidebar-nav")) el.closest(".sidebar")?.classList.add("is-open");
     if (currentFocus && currentFocus !== el) clearVisualFocus(currentFocus);
     currentFocus = el;
     el.classList.add("focused");
