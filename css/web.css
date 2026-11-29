@@ -254,6 +254,7 @@ body,
   margin-bottom: 18px;
   display: -webkit-box;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -1084,4 +1085,81 @@ input {
   color: #fff;
   border-radius: 0;
   height: 34px;
+}
+
+/* =========================================
+   ESPAÇAMENTO, MOLDURA E FOCO ESTÁVEL
+   ========================================= */
+.main-content {
+  margin-left: calc(78px + 18px);
+  margin-right: 20px;
+}
+
+.sidebar:focus-within:not(:hover):not(.is-open) {
+  width: 78px;
+  flex-basis: 78px;
+}
+
+.sidebar:focus-within:not(:hover):not(.is-open) .nav-label {
+  opacity: 0;
+}
+
+.sidebar:focus-within:not(:hover):not(.is-open) .nav-item .nav-icon {
+  margin: 0 auto;
+}
+
+.hero {
+  width: auto;
+  height: clamp(360px, 40vw, 520px);
+  margin: clamp(18px, 2vw, 30px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 18px;
+}
+
+.row-scroll {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(14, 14, 18, 0.62);
+  padding: 14px 18px 20px;
+  scroll-padding-inline: 18px;
+  scroll-behavior: smooth;
+}
+
+.page,
+.row-scroll,
+.pluto-scroller,
+.canais-chips {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.page::-webkit-scrollbar,
+.row-scroll::-webkit-scrollbar,
+.pluto-scroller::-webkit-scrollbar,
+.canais-chips::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+#catalog-loader:empty,
+#category-loader:empty {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .main-content {
+    margin-left: calc(70px + 14px);
+    margin-right: 14px;
+  }
+
+  .sidebar:focus-within:not(:hover):not(.is-open) {
+    width: 70px;
+    flex-basis: 70px;
+  }
+
+  .hero {
+    margin: 16px;
+    height: clamp(300px, 48vw, 430px);
+  }
 }
