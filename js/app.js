@@ -15,6 +15,7 @@ const state = {
   favorites: [],
   account: null,
   subscription: null,
+  lastContentFocus: null,
   carouselTimer: null,
   carousel: [],
   carouselIndex: 0,
@@ -139,6 +140,13 @@ function setNav(page) {
 
 function focusFirst(root) {
   setTimeout(() => Focus.focusFirst(root), 80);
+}
+
+function focusHomeCard(root) {
+  setTimeout(() => {
+    const target = root.querySelector("#home-continue .card, #home-favorites .card, #home-filmes .card, #hero-play");
+    if (target) Focus.focusElement(target);
+  }, 80);
 }
 
 /* =========================================
@@ -429,11 +437,11 @@ async function renderHome(main) {
     fillRow("home-series", series);
     fillRow("home-destaques", dest);
     fillRow("home-novos", novos);
-    focusFirst(page);
+    focusHomeCard(page);
   } catch (e) {
     $("hero-title").textContent = "TEDFLIX";
     $("hero-desc").textContent = "Não foi possível carregar o catálogo agora.";
-    focusFirst(page);
+    focusHomeCard(page);
   }
 }
 
@@ -638,7 +646,6 @@ function renderCategorias(main) {
   p.innerHTML = `
     <div class="page-heading">
       <div><h1>Categorias ›</h1><p>Escolha um gênero</p></div>
-      <button id="cat-search" class="btn btn-secondary" data-focusable>⌕ Buscar</button>
     </div>
     <div id="category-grid" class="category-grid"></div>`;
   main.innerHTML = "";
@@ -653,7 +660,6 @@ function renderCategorias(main) {
     b.onclick = () => openCategory(cat);
     $("category-grid").appendChild(b);
   });
-  $("cat-search").onclick = () => navigate("buscar");
   focusFirst(p);
 }
 
@@ -1006,6 +1012,8 @@ async function openDetail(item) {
    ========================================= */
 async function playItem(item) {
   toast("Carregando vídeo…");
+  const saved = state.history.find(entry => contentId(entry) === contentId(item));
+  const startPosition = Number(saved?.positionSeconds ?? saved?.position_seconds ?? saved?.progress?.positionSeconds ?? 0);
   try {
     let r;
     if (item.source === "topfilmes" || !item.playerUrl) {
@@ -1015,7 +1023,20 @@ async function playItem(item) {
     }
     if (!r.finalUrl) throw new Error("Link de vídeo indisponível");
     Player.openPlayer(item, r.finalUrl, {
+      startPosition,
       onClose: () => {
+        const id = contentId(item);
+        const positionSeconds = Math.floor(Player.getPosition());
+        const durationSeconds = Math.floor(Player.getDuration());
+        if (id && positionSeconds >= 5 && durationSeconds > 0) {
+          const saved = normalizeRecord({
+            ...item,
+            contentId: id,
+            positionSeconds: Math.min(positionSeconds, durationSeconds),
+            durationSeconds
+          });
+          state.history = [saved, ...state.history.filter(row => contentId(row) !== id)];
+        }
         showScreen("screen-main");
         navigate(state.page);
       }
@@ -1047,21 +1068,20 @@ async function renderPluto(main) {
       s.innerHTML = `<h2 class="row-title">${esc(cat.nome || cat.name || "Canais")}</h2><div class="pluto-scroller"></div>`;
       (cat.canais || cat.channels || []).forEach(ch => {
         const b = document.createElement("button");
-        b.className = "pluto-card";
+        b.className = "canal-card pluto-channel-card";
         b.dataset.focusable = "";
         b.innerHTML = `
-          <div class="pluto-thumb"><img src="${esc(ch.logo || "")}"></div>
-          <div class="pluto-card-body">
-            <strong>${esc(ch.nome || ch.name || "Canal")}</strong>
-            <span class="pluto-prog">${esc(ch.agora?.titulo || "Ao vivo")}</span>
-          </div>`;
+          <img class="canal-card-logo" src="${esc(ch.logo || ch.logo_url || "")}" alt="">
+          <span>${esc(ch.nome || ch.name || "Canal")}</span>`;
         b.onclick = async () => {
           try {
             const x = ch.stream ? { stream: ch.stream } : await Pluto.getPlutoStream(ch.id || ch.slug);
+            const stream = Pluto.streamUrl(x);
+            if (!stream) throw new Error("Stream deste canal indisponível.");
             Player.openPlayer(
               { title: ch.nome || ch.name, type: "live", poster: ch.logo },
-              x.stream || x.url,
-              { onClose: () => showScreen("screen-main") }
+              stream,
+              { onClose: () => { showScreen("screen-main"); navigate("pluto"); } }
             );
           } catch (e) {
             toast(e.message);
@@ -1255,18 +1275,40 @@ function onKey(e) {
   const k = e.keyCode || e.which;
 
   if (Player.isPlayerOpen()) {
-    if (k === KEYS.BACK || k === 8 || k === 27) { e.preventDefault(); Player.close(); return; }
-    if (k === KEYS.PLAYPAUSE || k === KEYS.PLAY || k === KEYS.PAUSE) { e.preventDefault(); Player.togglePlayPause(); return; }
-    if (k === KEYS.LEFT || k === KEYS.REW || k === 37) { e.preventDefault(); Player.seek(-10); return; }
-    if (k === KEYS.RIGHT || k === KEYS.FF || k === 39) { e.preventDefault(); Player.seek(10); return; }
-    if (k === KEYS.ENTER || k === 13 || k === 32) { e.preventDefault(); Player.togglePlayPause(); return; }
-    if (k === 70) { e.preventDefault(); Player.toggleFullscreen(); return; }
+    Player.handleRemoteKey(e);
     return;
   }
 
   if (k === 8 && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) return;
 
   const current = Focus.getCurrent();
+  const isMain = $("screen-main")?.classList.contains("active");
+  if (isMain && current?.classList.contains("nav-item") && (k === KEYS.RIGHT || k === 39)) {
+    e.preventDefault();
+    const remembered = state.lastContentFocus;
+    const target = remembered?.isConnected && remembered.closest("#main-content")
+      ? remembered
+      : $("main-content")?.querySelector(".card[data-focusable], .category-tile[data-focusable], .episode[data-focusable], .btn[data-focusable], #hero[data-focusable]");
+    if (target) Focus.focusElement(target);
+    return;
+  }
+  if (isMain && current && !current.closest("#sidebar") && (k === KEYS.LEFT || k === 37)) {
+    const group = current.closest(".row-scroll, .grid-cards, .category-grid, .canais-grid, .pluto-scroller");
+    const sameRowHasLeftNeighbor = group && [...group.querySelectorAll("[data-focusable]")].some(el => {
+      if (el === current) return false;
+      const a = current.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      return b.right <= a.left + 12 && b.bottom > a.top + 20 && b.top < a.bottom - 20;
+    });
+    if (group && !sameRowHasLeftNeighbor) {
+      e.preventDefault();
+      state.lastContentFocus = current;
+      const nav = document.querySelector(`.nav-item[data-page="${state.page}"]`) || document.querySelector('.nav-item[data-page="home"]');
+      Focus.focusElement(nav);
+      return;
+    }
+    state.lastContentFocus = current;
+  }
   if (current?.id === "hero" && (k === KEYS.LEFT || k === 37 || k === KEYS.RIGHT || k === 39)) {
     e.preventDefault();
     clearInterval(state.carouselTimer);
