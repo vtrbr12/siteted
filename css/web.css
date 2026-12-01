@@ -1557,3 +1557,54 @@ input {
 }
 
 [data-focusable] { scroll-margin: 80px; }
+
+/* =========================================
+   CAPAS MAIS LARGAS + ESPAÇO ENTRE ELAS
+   Para desfazer, apague este bloco.
+   ========================================= */
+:root {
+  --card-w: clamp(180px, 14vw, 240px);   /* largura da capa: mude aqui */
+  --card-gap: clamp(18px, 1.6vw, 28px);  /* espaço entre capas: mude aqui */
+}
+
+/* Fileiras (Home) */
+.row-scroll {
+  gap: var(--card-gap);
+  padding: 18px 24px 26px; /* folga para o card focado crescer sem cortar */
+  scroll-padding-inline: 24px;
+}
+
+.row-scroll .card {
+  flex: 0 0 var(--card-w);
+  width: var(--card-w);
+  border-radius: 12px;
+}
+
+/* Grades (Filmes, Séries, Categorias, Favoritos, Busca) */
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+  gap: calc(var(--card-gap) + 4px);
+  padding: 18px var(--content-pad) 100px;
+}
+
+.grid-cards .card {
+  width: 100%;
+  max-width: 260px;
+  border-radius: 12px;
+}
+
+/* Textos proporcionais ao novo tamanho */
+.row-scroll .card-info,
+.grid-cards .card-info { padding: 10px; }
+
+.row-scroll .card-title,
+.grid-cards .card-title { font-size: 13px; }
+
+.row-scroll .card-meta,
+.grid-cards .card-meta { font-size: 11px; }
+
+/* Telas pequenas */
+@media (max-width: 480px) {
+  :root { --card-w: 140px; --card-gap: 14px; }
+}
