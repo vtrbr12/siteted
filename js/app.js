@@ -409,6 +409,7 @@ async function renderHome(main) {
   page.innerHTML = `
     <section id="hero" class="hero" tabindex="0" data-focusable>
       <div id="hero-bg" class="hero-bg"></div>
+      <div id="hero-bg2" class="hero-bg"></div>
       <div class="hero-shade"></div>
       <div class="hero-content">
         <span id="hero-kicker" class="hero-kicker">TEDFLIX ORIGINAL</span>
@@ -456,17 +457,41 @@ async function renderHome(main) {
   }
 }
 
+/* Crossfade entre duas camadas de fundo; a nova começa ampliada e se afasta (zoom out) */
+let heroSwapToken = 0;
+function swapHeroBg(cssUrl) {
+  const layers = [$("hero-bg"), $("hero-bg2")];
+  if (!layers[0] || !layers[1]) return;
+  const token = ++heroSwapToken;
+  const urlOnly = cssUrl.slice(5, -2);
+  const apply = () => {
+    if (token !== heroSwapToken) return; // chegou outra troca na frente
+    const cur = layers.find(l => l.classList.contains("ativo"));
+    const next = layers.find(l => l !== cur) || layers[0];
+    clearTimeout(next._t);
+    next.classList.remove("ativo", "saindo");
+    next.style.backgroundImage = cssUrl;
+    void next.offsetWidth; // reinicia o zoom da camada que vai entrar
+    next.classList.add("ativo");
+    if (cur) {
+      cur.classList.remove("ativo");
+      cur.classList.add("saindo");
+      clearTimeout(cur._t);
+      cur._t = setTimeout(() => cur.classList.remove("saindo"), 800);
+    }
+  };
+  // pré-carrega a imagem para o fade não mostrar um fundo vazio
+  const pre = new Image();
+  pre.onload = pre.onerror = apply;
+  pre.src = urlOnly;
+}
+
 function renderHero() {
   const x = state.carousel[state.carouselIndex];
   if (!x) return;
   const hero = $("hero");
 
-  const bg = $("hero-bg");
-  bg.style.backgroundImage = `url("${esc(img(x.backdrop || x.banner || x.poster))}")`;
-
-  bg.classList.remove("animating");
-  void bg.offsetWidth; // Força o navegador a reiniciar a animação
-  bg.classList.add("animating");
+  swapHeroBg(`url("${esc(img(x.backdrop || x.banner || x.poster))}")`);
 
   $("hero-kicker").textContent = `${x.type === "serie" ? "SÉRIE" : "FILME"}${x.year ? ` · ${x.year}` : ""}`;
   $("hero-title").textContent = x.title || "TEDFLIX";
@@ -527,7 +552,7 @@ function startCarousel() {
     if ($("hero")?.contains(Focus.getCurrent())) return;
     state.carouselIndex = (state.carouselIndex + 1) % state.carousel.length;
     renderHero();
-  }, 6500);
+  }, 6000);
 }
 
 /* =========================================
