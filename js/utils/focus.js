@@ -223,7 +223,8 @@ function findNearest(direction) {
 
   if (best) return best;
 
-  if (direction === "left" && currentFocus?.matches?.(".card") && currentFocus.closest("#main-content")) {
+ // if (direction === "left" && currentFocus?.matches?.(".card") && currentFocus.closest("#main-content")) {
+  if (direction === "left" && currentFocus?.matches?.(".card, .category-tile") && currentFocus.closest("#main-content")) {
     const group = currentFocus.closest(".row-scroll, .grid-cards, .category-grid, .canais-grid, .pluto-scroller");
     const rect = currentFocus.getBoundingClientRect();
     const hasLeftNeighbor = group && Array.from(group.querySelectorAll("[data-focusable]"))
