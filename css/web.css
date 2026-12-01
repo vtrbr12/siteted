@@ -1660,3 +1660,15 @@ input {
 
 /* remove o "TEDFLIX TV" embaixo do menu lateral */
 .sidebar-footer { display: none !important; }
+
+
+/* =========================================
+   TELA DE DETALHES EXCLUSIVA (sem menu lateral)
+   ========================================= */
+#screen-main.detail-mode .sidebar {
+  display: none !important;
+}
+#screen-main.detail-mode .main-content {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
