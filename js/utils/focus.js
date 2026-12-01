@@ -6,6 +6,12 @@ let focusables = [];
 let enabled = true;
 let editingInput = false;
 
+// controle de rolagem / repetição de teclas
+let lastFocusAt = 0;
+let lastSection = null;
+let lastMoveAt = 0;
+let lastKeyAt = 0;
+
 function markHandled(event) {
   event.__tedflixFocusHandled = true;
 }
@@ -37,6 +43,12 @@ function isVisible(el) {
   return rect.width > 0 && rect.height > 0;
 }
 
+// Versão leve (sem getComputedStyle) usada na navegação por setas.
+function isVisibleFast(el) {
+  if (!el || el.disabled || el.closest?.(".hidden")) return false;
+  return el.offsetWidth > 0 && el.offsetHeight > 0;
+}
+
 export function refreshFocusables(root = document) {
   const scope = root || document;
   focusables = Array.from(scope.querySelectorAll("[data-focusable]"))
@@ -57,6 +69,48 @@ function clearVisualFocus(el) {
   if (!el) return;
   el.classList.remove("focused");
   markFieldWrapper(el, false);
+}
+
+// Rolagem que acompanha o foco SEM brigar consigo mesma:
+// - dentro de uma fileira: só a fileira rola na horizontal;
+// - a página só rola na vertical quando o foco muda de fileira;
+// - se as teclas vierem rápidas, a rolagem é instantânea (sem animação acumulada).
+function scrollToFocus(el) {
+  if (el.closest(".sidebar")) return;
+
+  const now = performance.now();
+  const behavior = now - lastFocusAt < 250 ? "auto" : "smooth";
+  lastFocusAt = now;
+
+  const page = el.closest(".page");
+  const row = el.closest(".row-scroll, .pluto-scroller");
+
+  if (row) {
+    const r = el.getBoundingClientRect();
+    const rr = row.getBoundingClientRect();
+    const left = row.scrollLeft + (r.left - rr.left) - (row.clientWidth - r.width) / 2;
+    row.scrollTo({ left: Math.max(0, left), behavior });
+
+    const section = row.closest(".row-section, .pluto-row");
+    if (section && page && section !== lastSection) {
+      lastSection = section;
+      const pageRect = page.getBoundingClientRect();
+      const sectionRect = section.getBoundingClientRect();
+      const targetTop = page.scrollTop + sectionRect.top - pageRect.top - (page.clientHeight - sectionRect.height) / 2;
+      page.scrollTo({ top: Math.max(0, targetTop), behavior });
+    }
+    return;
+  }
+
+  lastSection = null;
+
+  // Banner/hero: volta ao topo da página
+  if (page && el.closest(".hero")) {
+    page.scrollTo({ top: 0, behavior });
+    return;
+  }
+
+  el.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
 }
 
 export function focusElement(el, scroll = true) {
@@ -85,21 +139,7 @@ export function focusElement(el, scroll = true) {
   }
 
   if (scroll) {
-    try {
-      const carousel = el.closest?.(".row-scroll, .pluto-scroller");
-      const section = carousel?.closest(".row-section, .pluto-row");
-      const page = section?.closest(".page");
-      if (section && page) {
-        const pageRect = page.getBoundingClientRect();
-        const sectionRect = section.getBoundingClientRect();
-        const targetTop = page.scrollTop + sectionRect.top - pageRect.top - (page.clientHeight - sectionRect.height) / 2;
-        page.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
-      } else if (section) {
-        section.scrollIntoView({ block: "center", inline: "nearest" });
-      }
-      const centerFocused = el.matches?.(".card, .hero-thumb, .pluto-card");
-      el.scrollIntoView({ block: "nearest", inline: centerFocused ? "center" : "nearest" });
-    } catch (_) {}
+    try { scrollToFocus(el); } catch (_) {}
   }
 }
 
@@ -150,13 +190,13 @@ function directionalCandidates(direction) {
     const content = currentFocus.closest("#main-content");
     if (content) {
       return Array.from(content.querySelectorAll("[data-focusable]"))
-        .filter(el => isVisible(el) && !el.closest(".hero-thumbs"));
+        .filter(el => isVisibleFast(el) && !el.closest(".hero-thumbs"));
     }
   }
 
   const carousel = currentFocus.closest?.(".row-scroll, .pluto-scroller");
   if (carousel && (direction === "left" || direction === "right")) {
-    return Array.from(carousel.querySelectorAll("[data-focusable]")).filter(isVisible);
+    return Array.from(carousel.querySelectorAll("[data-focusable]")).filter(isVisibleFast);
   }
 
   const boundedGroups = [
@@ -165,18 +205,18 @@ function directionalCandidates(direction) {
     ".canais-grid", ".history"
   ];
   const group = currentFocus.closest?.(boundedGroups.join(", "));
-  if (group) return Array.from(group.querySelectorAll("[data-focusable]")).filter(isVisible);
+  if (group) return Array.from(group.querySelectorAll("[data-focusable]")).filter(isVisibleFast);
 
   const content = currentFocus.closest?.("#main-content");
-  if (content) return Array.from(content.querySelectorAll("[data-focusable]")).filter(isVisible);
+  if (content) return Array.from(content.querySelectorAll("[data-focusable]")).filter(isVisibleFast);
 
   const sidebar = currentFocus.closest?.(".sidebar");
-  if (sidebar) return Array.from(sidebar.querySelectorAll(".sidebar-nav [data-focusable]")).filter(isVisible);
+  if (sidebar) return Array.from(sidebar.querySelectorAll(".sidebar-nav [data-focusable]")).filter(isVisibleFast);
 
   const screen = currentFocus.closest?.(".screen.active");
   if (screen) {
     return Array.from(screen.querySelectorAll("[data-focusable]"))
-      .filter(el => !el.closest(".sidebar") && isVisible(el));
+      .filter(el => !el.closest(".sidebar") && isVisibleFast(el));
   }
 
   return focusables.filter(el => !el.closest(".sidebar"));
@@ -234,7 +274,6 @@ function findNearest(direction) {
   if (best) return best;
 
   // ← na primeira miniatura do hero: vai para o botão "Assistir agora"
-  // (antes de tentar o menu lateral).
   if (direction === "left" && currentFocus?.closest?.(".hero-thumbs")) {
     const hero = currentFocus.closest(".hero") || document.querySelector("#main-content .hero");
     const playBtn = Array.from(hero?.querySelectorAll("[data-focusable]") || [])
@@ -243,7 +282,6 @@ function findNearest(direction) {
   }
 
   // Seta ESQUERDA sem nenhum vizinho à esquerda: vai para o menu lateral.
-  // Vale para qualquer tela dentro do #main-content (cards, categorias, busca, teclado...).
   if (direction === "left" && currentFocus?.closest?.("#main-content")) {
     const page = document.querySelector(".nav-item.active")?.dataset.page;
     const nav =
@@ -256,7 +294,7 @@ function findNearest(direction) {
   if (direction === "right" && currentFocus?.closest?.(".sidebar-nav")) {
     if (lastMainContentFocus?.isConnected && isVisible(lastMainContentFocus)) return lastMainContentFocus;
     const main = document.querySelector("#main-content");
-    const first = main?.querySelector(".card[data-focusable], .category-tile[data-focusable], .episode[data-focusable], .btn[data-focusable], #hero[data-focusable]");
+    const first = main?.querySelector(".card[data-focusable], .category-tile[data-focusable], .episode[data-focusable], .btn[data-focusable]");
     if (first && isVisible(first)) return first;
   }
 
@@ -273,7 +311,6 @@ function leaveEditing() {
 }
 
 // Rola a página quando não há nenhum focável na direção (↑/↓).
-// Procura o primeiro ancestral que realmente rola; se não houver, rola a janela.
 function scrollPage(direction) {
   const delta = direction === "down" ? 240 : -240;
   let el = currentFocus?.parentElement;
@@ -294,7 +331,10 @@ export function move(direction) {
   if (editingInput || (isInput(currentFocus) && document.activeElement === currentFocus)) {
     leaveEditing();
   }
-  refreshFocusables();
+  // Só recalcula a lista inteira quando precisa (evita travar com centenas de cards)
+  if (!currentFocus || !currentFocus.isConnected || !focusables.length) {
+    refreshFocusables();
+  }
   const next = findNearest(direction);
   if (next) {
     focusElement(next);
@@ -367,6 +407,14 @@ export function handleKey(event) {
   if (direction) {
     event.preventDefault();
     event.stopPropagation();
+    const now = performance.now();
+    lastKeyAt = now;
+    // Tecla segurada: limita a ~14 movimentos por segundo (evita travar/tremer)
+    if (event.repeat && now - lastMoveAt < 70) {
+      markHandled(event);
+      return true;
+    }
+    lastMoveAt = now;
     move(direction);
     markHandled(event);
     return true;
@@ -401,10 +449,11 @@ export function initFocusSystem() {
     if (event.clientX === lx && event.clientY === ly) return;
     lx = event.clientX; ly = event.clientY;
     if (!enabled || editingInput) return;
+    // Logo após usar o teclado, ignora o mouse (a rolagem gera mousemove falso)
+    if (performance.now() - lastKeyAt < 600) return;
     const el = event.target?.closest?.("[data-focusable]");
     if (!el || el === currentFocus || isInput(el)) return;
-    refreshFocusables();
-    if (focusables.includes(el)) focusElement(el, false);
+    if (isVisible(el)) focusElement(el, false);
   });
 
   document.addEventListener("focusout", (event) => {
