@@ -1379,3 +1379,168 @@ input {
   background: transparent !important;
   border-radius: 0 !important;
 }
+/* =========================================
+   TELA DE CONFIGURAÇÕES (cfg-*)
+   Para desfazer, apague este bloco.
+   ========================================= */
+.cfg-page {
+  --cfg-bg: #000000;
+  --cfg-card: #101010;
+  --cfg-border: #242424;
+  --cfg-divider: #2a2a2a;
+  --cfg-text: #f5f5f5;
+  --cfg-text2: #a6a6a6;
+  --cfg-red: #e50925;
+  --cfg-green: #16c75a;
+
+  background: var(--cfg-bg);
+  color: var(--cfg-text);
+  padding: clamp(20px, 2.4vw, 44px) clamp(20px, 2.4vw, 44px) 60px;
+  overflow: hidden;
+}
+
+.cfg-head h1 {
+  margin: 0;
+  font-size: clamp(30px, 3.2vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.cfg-head p {
+  margin: 6px 0 0;
+  color: var(--cfg-text2);
+  font-size: clamp(14px, 1.3vw, 21px);
+}
+
+.cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 26px);
+  margin-top: clamp(16px, 1.8vw, 28px);
+}
+@media (max-width: 800px) { .cfg-grid { grid-template-columns: 1fr; } }
+
+.cfg-card {
+  background: var(--cfg-card);
+  border: 1px solid var(--cfg-border);
+  border-radius: 20px;
+  padding: clamp(18px, 1.9vw, 30px);
+  min-width: 0;
+}
+.cfg-card h2 {
+  margin: 0 0 clamp(8px, 1vw, 14px);
+  font-size: clamp(20px, 1.9vw, 30px);
+  font-weight: 700;
+}
+
+/* linhas chave/valor */
+.cfg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(8px, 0.9vw, 12px) 0;
+  border-bottom: 1px solid var(--cfg-divider);
+  font-size: clamp(15px, 1.4vw, 22px);
+}
+.cfg-row:last-of-type { border-bottom: 0; }
+.cfg-row span:first-child { color: var(--cfg-text2); }
+.cfg-row span:last-child {
+  color: var(--cfg-text);
+  font-weight: 700;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cfg-status { display: inline-flex; align-items: center; gap: 10px; }
+.cfg-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--cfg-green);
+  box-shadow: 0 0 10px rgba(22, 199, 90, 0.55);
+}
+.cfg-dot.off { background: var(--cfg-red); box-shadow: 0 0 10px rgba(229, 9, 37, 0.55); }
+
+/* barra de dias restantes */
+.cfg-progress {
+  height: 10px;
+  margin-top: clamp(10px, 1.2vw, 18px);
+  border-radius: 999px;
+  background: #1e1e1e;
+  overflow: hidden;
+}
+.cfg-progress > i {
+  display: block;
+  height: 100%;
+  min-width: 8%;
+  border-radius: 999px;
+  background: var(--cfg-red);
+}
+
+/* perfil ativo */
+.cfg-profile {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.5vw, 24px);
+  padding-top: 6px;
+}
+.cfg-avatar {
+  width: clamp(64px, 6.2vw, 104px);
+  height: clamp(64px, 6.2vw, 104px);
+  border-radius: 50%;
+  object-fit: cover;
+  background: #1a1a1a;
+  flex: 0 0 auto;
+}
+.cfg-profile strong { display: block; font-size: clamp(20px, 2vw, 32px); }
+.cfg-profile small  { color: var(--cfg-text2); font-size: clamp(14px, 1.4vw, 22px); }
+
+/* biblioteca */
+.cfg-sub { margin: 0 0 clamp(10px, 1.2vw, 16px); color: var(--cfg-text2); font-size: clamp(13px, 1.25vw, 20px); }
+
+/* botões */
+.cfg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: clamp(12px, 1.3vw, 18px) clamp(18px, 2vw, 32px);
+  border: 1px solid var(--cfg-border);
+  border-radius: 16px;
+  background: var(--cfg-card);
+  color: var(--cfg-text);
+  font: inherit;
+  font-size: clamp(15px, 1.5vw, 24px);
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.cfg-btn.outline { width: 100%; background: transparent; border-color: #3a3a3a; }
+.cfg-btn.link {
+  width: 100%;
+  margin-top: 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--cfg-text2);
+}
+.cfg-btn.danger { color: var(--cfg-text); }
+
+.cfg-btn.focused,
+.cfg-btn:focus {
+  outline: none;
+  border-color: transparent;
+  background: #1a1a1a;
+  color: #fff;
+  box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255, 255, 255, 0.25);
+}
+
+.cfg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(12px, 1.4vw, 22px);
+  margin-top: clamp(14px, 1.6vw, 26px);
+}
+
+.cfg-page::-webkit-scrollbar { display: none; }
+.cfg-page { scrollbar-width: none; }
