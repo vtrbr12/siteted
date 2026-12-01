@@ -1172,65 +1172,84 @@ function closeCanal() {
    CONFIGURAÇÕES
    ========================================= */
 async function renderConfig(main) {
-  /* ✅ CORRIGIDO: getSession() pode ser null */
   const s = Auth.getSession() || {};
   const u = state.account || s.user || {};
   const sub = state.subscription || s.subscription || {};
-  const days = Math.max(0, Number(sub.daysRemaining ?? sub.days_remaining ?? 0));
-  const pct = Math.max(4, Math.min(100, Math.round((days / Math.max(days, 30)) * 100)));
   const profile = Auth.getActiveProfile() || {};
+  const fallbackAvatar = avatarUrl("tedflix-avatar-01");
   const avatar = profile.avatar?.url || avatarUrl(profile.avatar?.seed || profile.avatarSeed || "tedflix-avatar-01");
+
+  const days = Math.max(0, Number(sub.daysRemaining ?? sub.days_remaining ?? 0));
+  const unlimited = Boolean(sub.neverExpires);
+  // Barra proporcional a 30 dias, com mínimo de 8% para o vermelho sempre aparecer
+  const pct = unlimited ? 100 : Math.max(8, Math.min(100, Math.round((days / 30) * 100)));
+
+  const statusRaw = String(sub.status || u.status || "ativo").trim();
+  const isActive = /^(active|ativo|ativa)$/i.test(statusRaw);
+  const statusLabel = isActive ? "ativo" : statusRaw;
+
+  const fmtDate = v => (v ? new Date(v).toLocaleDateString("pt-BR") : "—");
+  const fmtDateTime = v => (v ? new Date(v).toLocaleString("pt-BR") : "—");
 
   const p = document.createElement("div");
   p.className = "page";
   p.innerHTML = `
-    <div class="config-wrap">
-      <div class="page-heading" style="padding-left:0">
-        <div><h1>Configurações</h1><p>Conta, perfil e preferências do TEDFLIX</p></div>
-      </div>
-      <div class="config-grid">
-        <section class="config-section">
+    <div class="cfg-page">
+      <header class="cfg-head">
+        <h1>Configurações</h1>
+        <p>Conta, perfil e preferências do TEDFLIX</p>
+      </header>
+
+      <div class="cfg-grid">
+        <section class="cfg-card">
           <h2>Minha conta</h2>
-          <div class="config-line"><span>Nome</span><strong>${esc(u.name || u.username || "Usuário")}</strong></div>
-          <div class="config-line"><span>E-mail</span><strong>${esc(u.email || "—")}</strong></div>
-          <div class="config-line"><span>Status</span><strong>${esc(sub.status || u.status || "—")}</strong></div>
-          <div class="config-line"><span>Membro desde</span><strong>${esc(u.createdAt ? new Date(u.createdAt).toLocaleDateString("pt-BR") : "—")}</strong></div>
-          <div class="config-line"><span>Último acesso</span><strong>${esc(u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("pt-BR") : "—")}</strong></div>
+          <div class="cfg-row"><span>Nome</span><span>${esc(u.name || u.username || "Usuário")}</span></div>
+          <div class="cfg-row"><span>E-mail</span><span>${esc(u.email || "—")}</span></div>
+          <div class="cfg-row"><span>Status</span>
+            <span class="cfg-status"><i class="cfg-dot ${isActive ? "" : "off"}"></i>${esc(statusLabel)}</span>
+          </div>
+          <div class="cfg-row"><span>Membro desde</span><span>${esc(fmtDate(u.createdAt))}</span></div>
+          <div class="cfg-row"><span>Último acesso</span><span>${esc(fmtDateTime(u.lastLoginAt))}</span></div>
         </section>
-        <section class="config-section">
+
+        <section class="cfg-card">
           <h2>Assinatura</h2>
-          <div class="config-line"><span>Plano</span><strong>${esc(sub.planName || sub.plan || "Grátis")}</strong></div>
-          <div class="config-line"><span>Validade</span><strong>${esc(sub.neverExpires ? "Sem vencimento" : sub.expiresAt ? new Date(sub.expiresAt).toLocaleDateString("pt-BR") : "—")}</strong></div>
-          <div class="config-line"><span>Dias restantes</span><strong>${sub.neverExpires ? "Ilimitado" : days}</strong></div>
-          <div class="subscription-meter"><span style="width:${sub.neverExpires ? 100 : pct}%"></span></div>
+          <div class="cfg-row"><span>Plano</span><span>${esc(sub.planName || sub.plan || "Grátis")}</span></div>
+          <div class="cfg-row"><span>Validade</span><span>${esc(unlimited ? "Sem vencimento" : fmtDate(sub.expiresAt))}</span></div>
+          <div class="cfg-row"><span>Dias restantes</span><span>${unlimited ? "Ilimitado" : days}</span></div>
+          <div class="cfg-progress"><i style="width:${pct}%"></i></div>
         </section>
-        <section class="config-section">
+
+        <section class="cfg-card">
           <h2>Perfil ativo</h2>
-          <div class="profile-manage">
-            <img src="${esc(avatar)}">
+          <div class="cfg-profile">
+            <img class="cfg-avatar" src="${esc(avatar)}" alt="" onerror="this.onerror=null;this.src='${esc(fallbackAvatar)}'">
             <div>
               <strong>${esc(profile.name || "Perfil")}</strong>
-              <p class="detail-favorite-note">${profile.isKids ? "Perfil infantil" : "Perfil padrão"}</p>
+              <small>${profile.isKids ? "Perfil infantil" : "Perfil padrão"}</small>
             </div>
           </div>
         </section>
-        <section class="config-section">
+
+        <section class="cfg-card">
           <h2>Biblioteca</h2>
-          <p class="detail-favorite-note">
-            ${state.favorites.length} favoritos salvos · ${state.history.length} títulos em continuar assistindo
-          </p>
-          <button id="cfg-favorites" class="btn btn-secondary" data-focusable>♥ Abrir favoritos</button>
-          <button id="cfg-clear-history" class="btn btn-ghost" data-focusable>Limpar continuar assistindo</button>
+          <p class="cfg-sub">${state.favorites.length} favoritos salvos · ${state.history.length} títulos em continuar assistindo</p>
+          <button id="cfg-favorites" class="cfg-btn outline" data-focusable>♥ Abrir favoritos</button>
+          <button id="cfg-clear-history" class="cfg-btn link" data-focusable>Limpar continuar assistindo</button>
         </section>
       </div>
-      <button id="cfg-profile" class="btn btn-secondary" data-focusable>👤 Trocar perfil</button>
-      <button id="cfg-logout" class="btn btn-primary" data-focusable>↪ Encerrar sessão</button>
+
+      <div class="cfg-actions">
+        <button id="cfg-profile" class="cfg-btn" data-focusable>👤 Trocar perfil</button>
+        <button id="cfg-logout" class="cfg-btn danger" data-focusable>↪ Encerrar sessão</button>
+      </div>
     </div>`;
   main.innerHTML = "";
   main.appendChild(p);
+
   $("cfg-favorites").onclick = () => navigate("favoritos");
   $("cfg-clear-history").onclick = clearContinueWatching;
-  $("cfg-profile").onclick = goProfiles;
+  $("cfg-profile").onclick = () => goProfiles();
   $("cfg-logout").onclick = () => {
     Auth.logout();
     showAuthForm("login");
@@ -1238,7 +1257,6 @@ async function renderConfig(main) {
   };
   focusFirst(p);
 }
-
 async function clearContinueWatching() {
   const profile = Auth.getActiveProfile();
   if (!profile?.id) return;
