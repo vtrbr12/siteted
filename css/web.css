@@ -1180,7 +1180,7 @@ input {
 .sidebar.is-open {
   width: 260px;
   flex-basis: 260px;
-  background: rgba(8, 8, 10, .96) !important;
+  background: linear-gradient(90deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.8) 65%, rgba(0,0,0,0) 100%) !important;
   z-index: 1000;
 }
 
