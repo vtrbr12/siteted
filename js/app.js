@@ -96,40 +96,46 @@ async function hydrateHistory(rows, profileId) {
   }));
 }
 
-/* ✅ CORRIGIDO: agora aguarda o next() antes de resolver a Promise */
+/* =========================================
+   LOADER GLOBAL (substitui o vídeo de transição)
+   Cobre a tela toda e bloqueia cliques/teclas até a ação terminar.
+   ========================================= */
+let busyCount = 0;
+
+function busyEl() {
+  let el = $("busy-overlay");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "busy-overlay";
+    el.className = "busy-overlay";
+    el.innerHTML = '<div class="spinner"></div>';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function showBusy() {
+  busyCount++;
+  busyEl().classList.add("show");
+}
+
+function hideBusy() {
+  busyCount = Math.max(0, busyCount - 1);
+  if (!busyCount) busyEl().classList.remove("show");
+}
+
+async function withBusy(fn) {
+  showBusy();
+  try {
+    return await fn();
+  } finally {
+    hideBusy();
+  }
+}
+
+// Mantém o nome antigo: onde chamava runTransition agora mostra só o loader.
 function runTransition(next) {
-  return new Promise(resolve => {
-    const screen = $("screen-transition");
-    const video = $("transition-video");
-
-    if (!screen || !video) {
-      Promise.resolve()
-        .then(next)
-        .catch(() => {})
-        .finally(resolve);
-      return;
-    }
-
-    screen.classList.add("active");
-    let done = false;
-
-    const finish = async () => {
-      if (done) return;
-      done = true;
-      video.pause();
-      video.currentTime = 0;
-      screen.classList.remove("active");
-      try {
-        await next();
-      } catch (_) { /* ignora erros do next para não travar a transição */ }
-      resolve();
-    };
-
-    video.onended = finish;
-    video.onerror = finish;
-    video.play().catch(finish);
-    setTimeout(finish, Math.max(3000, ((video.duration || 4) + .5) * 1000));
-  });
+  return withBusy(next);
 }
 
 function setNav(page) {
@@ -176,8 +182,10 @@ async function login() {
   const password = $("login-password").value;
   if (!email || !password) return authError("Preencha e-mail e senha.");
   try {
-    const r = await Auth.login(email, password);
-    await runTransition(() => goProfiles(r.profiles));
+    await withBusy(async () => {
+      const r = await Auth.login(email, password);
+      await goProfiles(r.profiles);
+    });
   } catch (e) {
     authError(e.message || "Falha no login.");
   }
@@ -192,17 +200,21 @@ async function register() {
   if (password.length < 6) return authError("A senha deve ter pelo menos 6 caracteres.");
   if (password !== password2) return authError("As senhas não conferem.");
   try {
-    const r = await Auth.register({ name, email, password });
-    await runTransition(() => goProfiles(r.profiles));
+    await withBusy(async () => {
+      const r = await Auth.register({ name, email, password });
+      await goProfiles(r.profiles);
+    });
   } catch (e) {
     authError(e.message || "Falha no cadastro.");
   }
 }
 
 async function forgot() {
-  try {
-    await Auth.forgotPassword($("forgot-email").value.trim());
-  } catch (_) { /* ignora */ }
+  await withBusy(async () => {
+    try {
+      await Auth.forgotPassword($("forgot-email").value.trim());
+    } catch (_) { /* ignora */ }
+  });
   $("auth-success").textContent = "Se o e-mail estiver cadastrado, você receberá instruções.";
 }
 
@@ -238,22 +250,23 @@ async function goProfiles(initial) {
 
 async function selectProfile(p) {
   try {
-    const selected = await Auth.selectProfile(p.id);
-    Auth.setActiveProfile(selected.selectedProfile || p);
-    const [fav, hist, sub] = await Promise.all([
-      Auth.getFavorites(p.id).catch(() => []),
-      Auth.getHistory(p.id).catch(() => []),
-      Auth.getSubscription().catch(() => null)
-    ]);
-    state.favorites = extractList(fav).map(normalizeRecord);
-    state.history = await hydrateHistory(extractList(hist), p.id);
+    await withBusy(async () => {
+      const selected = await Auth.selectProfile(p.id);
+      Auth.setActiveProfile(selected.selectedProfile || p);
+      const [fav, hist, sub] = await Promise.all([
+        Auth.getFavorites(p.id).catch(() => []),
+        Auth.getHistory(p.id).catch(() => []),
+        Auth.getSubscription().catch(() => null)
+      ]);
+      state.favorites = extractList(fav).map(normalizeRecord);
+      state.history = await hydrateHistory(extractList(hist), p.id);
 
-    /* ✅ CORRIGIDO: getSession() pode ser null */
-    const session = Auth.getSession() || {};
-    state.account = session.user;
-    state.subscription = sub?.subscription || sub || session.subscription;
+      const session = Auth.getSession() || {};
+      state.account = session.user;
+      state.subscription = sub?.subscription || sub || session.subscription;
 
-    await runTransition(openMain);
+      openMain();
+    });
   } catch (e) {
     toast(e.message || "Não foi possível selecionar o perfil");
   }
@@ -327,15 +340,13 @@ function fillRow(id, items) {
   items.forEach(x => r.appendChild(makeCard(x, openDetail)));
 }
 
-/* ✅ CORRIGIDO: bindAutoLoad agora só registra listeners uma vez por grid
+/* bindAutoLoad: registra listeners uma vez por grid
    e sempre usa a versão mais recente do loadNext (evita acúmulo). */
 function bindAutoLoad(grid, loadNext) {
   if (!grid) return;
 
-  // Atualiza sempre a referência mais recente
   grid._autoLoadNext = loadNext;
 
-  // Se já foi vinculado a este grid, não adiciona listeners de novo
   if (grid._autoLoadBound) return;
   grid._autoLoadBound = true;
 
@@ -450,14 +461,12 @@ function renderHero() {
   if (!x) return;
   const hero = $("hero");
 
-  // ✅ EFEITO ZOOM OUT ADICIONADO AQUI
   const bg = $("hero-bg");
   bg.style.backgroundImage = `url("${esc(img(x.backdrop || x.banner || x.poster))}")`;
-  
+
   bg.classList.remove("animating");
   void bg.offsetWidth; // Força o navegador a reiniciar a animação
   bg.classList.add("animating");
-  // ----------------------------
 
   $("hero-kicker").textContent = `${x.type === "serie" ? "SÉRIE" : "FILME"}${x.year ? ` · ${x.year}` : ""}`;
   $("hero-title").textContent = x.title || "TEDFLIX";
@@ -776,7 +785,6 @@ async function openCategory(cat) {
 /* =========================================
    BUSCA
    ========================================= */
-/* ✅ CORRIGIDO: nunca retorna null (protege contra "null" salvo) */
 function history() {
   try {
     const raw = JSON.parse(localStorage.getItem("tedflix:search-history") || "[]");
@@ -872,6 +880,7 @@ async function toggleFavoriteFor(item, button) {
   if (!profile?.id) return toast("Selecione um perfil primeiro");
   const id = contentId(item);
   if (!id) return toast("Conteúdo sem identificador");
+  showBusy();
   try {
     const r = await Auth.toggleFavorite(profile.id, {
       contentId: id,
@@ -890,6 +899,8 @@ async function toggleFavoriteFor(item, button) {
     toast(on ? "Adicionado aos favoritos" : "Removido dos favoritos");
   } catch (e) {
     toast(e.message || "Não foi possível atualizar favorito");
+  } finally {
+    hideBusy();
   }
 }
 
@@ -910,7 +921,6 @@ async function openDetail(item) {
   const id = contentId(d);
   const isFav = state.favorites.some(x => contentId(x) === id);
 
-  /* ✅ CORRIGIDO: d.genres pode não ser array */
   const genresHtml = (Array.isArray(d.genres) ? d.genres : [])
     .map(g => `<span>${esc(g)}</span>`)
     .join("");
@@ -1011,7 +1021,7 @@ async function openDetail(item) {
    PLAYER DE VÍDEO
    ========================================= */
 async function playItem(item) {
-  toast("Carregando vídeo…");
+  showBusy();
   const saved = state.history.find(entry => contentId(entry) === contentId(item));
   const startPosition = Number(saved?.positionSeconds ?? saved?.position_seconds ?? saved?.progress?.positionSeconds ?? 0);
   try {
@@ -1043,6 +1053,8 @@ async function playItem(item) {
     });
   } catch (e) {
     toast(e.message || "Não foi possível reproduzir");
+  } finally {
+    hideBusy();
   }
 }
 
@@ -1074,6 +1086,7 @@ async function renderPluto(main) {
           <img class="canal-card-logo" src="${esc(ch.logo || ch.logo_url || "")}" alt="">
           <span>${esc(ch.nome || ch.name || "Canal")}</span>`;
         b.onclick = async () => {
+          showBusy();
           try {
             const x = ch.stream ? { stream: ch.stream } : await Pluto.getPlutoStream(ch.id || ch.slug);
             const stream = Pluto.streamUrl(x);
@@ -1085,6 +1098,8 @@ async function renderPluto(main) {
             );
           } catch (e) {
             toast(e.message);
+          } finally {
+            hideBusy();
           }
         };
         s.querySelector(".pluto-scroller").appendChild(b);
@@ -1201,7 +1216,7 @@ async function renderConfig(main) {
       </header>
 
       <div class="cfg-grid">
-        <section class="cfg-card">
+        <section class="cfg-card" tabindex="0" data-focusable>
           <h2>Minha conta</h2>
           <div class="cfg-row"><span>Nome</span><span>${esc(u.name || u.username || "Usuário")}</span></div>
           <div class="cfg-row"><span>E-mail</span><span>${esc(u.email || "—")}</span></div>
@@ -1212,7 +1227,7 @@ async function renderConfig(main) {
           <div class="cfg-row"><span>Último acesso</span><span>${esc(fmtDateTime(u.lastLoginAt))}</span></div>
         </section>
 
-        <section class="cfg-card">
+        <section class="cfg-card" tabindex="0" data-focusable>
           <h2>Assinatura</h2>
           <div class="cfg-row"><span>Plano</span><span>${esc(sub.planName || sub.plan || "Grátis")}</span></div>
           <div class="cfg-row"><span>Validade</span><span>${esc(unlimited ? "Sem vencimento" : fmtDate(sub.expiresAt))}</span></div>
@@ -1220,7 +1235,7 @@ async function renderConfig(main) {
           <div class="cfg-progress"><i style="width:${pct}%"></i></div>
         </section>
 
-        <section class="cfg-card">
+        <section class="cfg-card" tabindex="0" data-focusable>
           <h2>Perfil ativo</h2>
           <div class="cfg-profile">
             <img class="cfg-avatar" src="${esc(avatar)}" alt="" onerror="this.onerror=null;this.src='${esc(fallbackAvatar)}'">
@@ -1257,11 +1272,14 @@ async function renderConfig(main) {
   };
   focusFirst(p);
 }
+
 async function clearContinueWatching() {
   const profile = Auth.getActiveProfile();
   if (!profile?.id) return;
   const rows = [...state.history];
-  await Promise.all(rows.map(x => Auth.deleteProgress(profile.id, contentId(x)).catch(() => {})));
+  await withBusy(() =>
+    Promise.all(rows.map(x => Auth.deleteProgress(profile.id, contentId(x)).catch(() => {})))
+  );
   state.history = [];
   toast("Continuar assistindo foi limpo");
   navigate("home");
@@ -1375,6 +1393,15 @@ function searchKey(e) {
    INICIALIZAÇÃO
    ========================================= */
 async function boot() {
+  // Enquanto o loader está na tela, nenhuma tecla faz nada (evita ação repetida).
+  // Precisa vir ANTES do initFocusSystem.
+  document.addEventListener("keydown", e => {
+    if (busyCount > 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+
   document.addEventListener("keydown", searchKey, true);
   Focus.initFocusSystem();
   document.addEventListener("keydown", onKey, true);
@@ -1391,13 +1418,14 @@ async function boot() {
 
   $("btn-add-profile").onclick = () => {
     const n = prompt("Nome do perfil");
-    if (n) {
+    if (!n) return;
+    withBusy(() =>
       Auth.createProfile({
         name: n,
         isKids: false,
         avatar: { style: AVATAR_STYLE, seed: AVATAR_SEEDS[0] }
-      }).then(goProfiles);
-    }
+      }).then(goProfiles)
+    ).catch(e => toast(e.message || "Não foi possível criar o perfil"));
   };
 
   $("player-back").onclick = () => Player.close();
