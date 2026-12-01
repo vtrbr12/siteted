@@ -196,11 +196,34 @@ body,
   z-index: 1;
   background-size: cover;
   background-position: center top;
+  /* Crossfade: some/aparece em 0.7s */
+  opacity: 0;
+  /* Zoom out: começa ampliado em 4% */
   transform: scale(1.04);
-  transition: transform 8s ease;
+  transition: opacity 0.7s ease;
 }
-.hero-bg.animating {
+.hero-bg.ativo {
+  opacity: 1;
+  transform: scale(1); /* termina no tamanho original, em 8s */
+  transition: opacity 0.7s ease, transform 8s ease;
+}
+/* Um único escurecimento: o degradê do .hero-shade (remove brightness e degradê duplicados do tv.css) */
+.hero-bg { filter: none; }
+.hero-bg:after { display: none; }
+
+/* Imagem vertical (pôster): aparece INTEIRA à direita, sem cortar nem esticar */
+.hero-bg.poster {
+  background-color: #0d090e;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: right 8% center;
+}
+
+/* Camada que está saindo: continua fading sem "pular" o zoom */
+.hero-bg.saindo {
+  opacity: 0;
   transform: scale(1);
+  transition: opacity 0.7s ease;
 }
 
 .hero-shade {
