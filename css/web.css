@@ -1608,3 +1608,32 @@ input {
 @media (max-width: 480px) {
   :root { --card-w: 140px; --card-gap: 14px; }
 }
+/* =========================================
+   LOADER GLOBAL + SEM VÍDEO DE TRANSIÇÃO + SEM "TEDFLIX TV"
+   Para desfazer, apague este bloco.
+   ========================================= */
+.busy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.78);
+  cursor: wait;
+}
+.busy-overlay.show { display: flex; }
+
+.busy-overlay .spinner {
+  width: 72px;
+  height: 72px;
+  border-width: 6px;
+  border-top-color: #e50914;
+  filter: drop-shadow(0 0 12px rgba(229, 9, 20, 0.4));
+}
+
+/* nunca mais mostra o vídeo mp4 */
+#screen-transition { display: none !important; }
+
+/* remove o "TEDFLIX TV" embaixo do menu lateral */
+.sidebar-footer { display: none !important; }
