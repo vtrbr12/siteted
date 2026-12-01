@@ -144,6 +144,16 @@ function moveSequential(direction) {
 function directionalCandidates(direction) {
   if (!currentFocus) return focusables;
 
+  // Miniaturas do hero: ↑/↓ enxergam o conteúdo inteiro (fileiras de baixo),
+  // só ←/→ ficam limitados ao próprio grupo de miniaturas.
+  if (currentFocus.closest?.(".hero-thumbs") && (direction === "up" || direction === "down")) {
+    const content = currentFocus.closest("#main-content");
+    if (content) {
+      return Array.from(content.querySelectorAll("[data-focusable]"))
+        .filter(el => isVisible(el) && !el.closest(".hero-thumbs"));
+    }
+  }
+
   const carousel = currentFocus.closest?.(".row-scroll, .pluto-scroller");
   if (carousel && (direction === "left" || direction === "right")) {
     return Array.from(carousel.querySelectorAll("[data-focusable]")).filter(isVisible);
@@ -222,6 +232,15 @@ function findNearest(direction) {
   }
 
   if (best) return best;
+
+  // ← na primeira miniatura do hero: vai para o botão "Assistir agora"
+  // (antes de tentar o menu lateral).
+  if (direction === "left" && currentFocus?.closest?.(".hero-thumbs")) {
+    const hero = currentFocus.closest(".hero") || document.querySelector("#main-content .hero");
+    const playBtn = Array.from(hero?.querySelectorAll("[data-focusable]") || [])
+      .find(el => !el.closest(".hero-thumbs") && isVisible(el));
+    if (playBtn) return playBtn;
+  }
 
   // Seta ESQUERDA sem nenhum vizinho à esquerda: vai para o menu lateral.
   // Vale para qualquer tela dentro do #main-content (cards, categorias, busca, teclado...).
