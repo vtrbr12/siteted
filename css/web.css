@@ -1370,3 +1370,12 @@ input {
   height: 50px;
   line-height: 1;
 }
+/* =========================================
+   SEM CAIXA EM VOLTA DAS FILEIRAS
+   Para desfazer, apague este bloco.
+   ========================================= */
+.row-scroll {
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+}
