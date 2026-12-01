@@ -785,21 +785,8 @@ async function openCategory(cat) {
 /* =========================================
    BUSCA
    ========================================= */
-function history() {
-  try {
-    const raw = JSON.parse(localStorage.getItem("tedflix:search-history") || "[]");
-    return Array.isArray(raw) ? raw : [];
-  } catch (_) {
-    return [];
-  }
-}
-
-function saveSearch(term) {
-  if (!term) return;
-  const h = history().filter(x => x.toLowerCase() !== term.toLowerCase());
-  h.unshift(term);
-  localStorage.setItem("tedflix:search-history", JSON.stringify(h.slice(0, 8)));
-}
+// Limpa histórico de pesquisa antigo salvo na TV (recurso removido)
+try { localStorage.removeItem("tedflix:search-history"); } catch (_) {}
 
 function renderSearch(main) {
   const p = document.createElement("div");
@@ -812,8 +799,6 @@ function renderSearch(main) {
     <div class="search-results">
       <h2 class="row-title">Resultados</h2>
       <div id="search-grid" class="grid-cards"></div>
-      <h2 class="row-title">Histórico de pesquisa</h2>
-      <div id="search-history" class="history"></div>
     </div>`;
   main.innerHTML = "";
   main.appendChild(p);
@@ -834,17 +819,6 @@ function renderSearch(main) {
     };
     $("keyboard").appendChild(b);
   });
-  history().forEach(term => {
-    const b = document.createElement("button");
-    b.dataset.focusable = "";
-    b.textContent = term;
-    b.onclick = () => {
-      state.search = term;
-      updateSearchDisplay();
-      doSearch();
-    };
-    $("search-history").appendChild(b);
-  });
   updateSearchDisplay();
   focusFirst(p);
 }
@@ -857,7 +831,6 @@ function updateSearchDisplay() {
 async function doSearch() {
   const term = state.search.trim();
   if (term.length < 2) return toast("Digite pelo menos 2 letras");
-  saveSearch(term);
   $("search-grid").innerHTML = loader();
   try {
     const items = await Content.search(term);
