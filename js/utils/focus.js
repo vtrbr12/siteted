@@ -272,6 +272,23 @@ function leaveEditing() {
   }
 }
 
+// Rola a página quando não há nenhum focável na direção (↑/↓).
+// Procura o primeiro ancestral que realmente rola; se não houver, rola a janela.
+function scrollPage(direction) {
+  const delta = direction === "down" ? 240 : -240;
+  let el = currentFocus?.parentElement;
+  while (el && el !== document.body && el !== document.documentElement) {
+    const oy = window.getComputedStyle(el).overflowY;
+    if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) break;
+    el = el.parentElement;
+  }
+  if (el && el !== document.body && el !== document.documentElement) {
+    el.scrollBy({ top: delta, behavior: "smooth" });
+  } else {
+    window.scrollBy({ top: delta, behavior: "smooth" });
+  }
+}
+
 export function move(direction) {
   if (!enabled) return;
   if (editingInput || (isInput(currentFocus) && document.activeElement === currentFocus)) {
@@ -279,7 +296,11 @@ export function move(direction) {
   }
   refreshFocusables();
   const next = findNearest(direction);
-  if (next) focusElement(next);
+  if (next) {
+    focusElement(next);
+  } else if ((direction === "up" || direction === "down") && currentFocus?.closest?.("#main-content")) {
+    scrollPage(direction);
+  }
 }
 
 export function activate() {
