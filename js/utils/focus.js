@@ -223,17 +223,7 @@ function findNearest(direction) {
 
   if (best) return best;
 
- // if (direction === "left" && currentFocus?.matches?.(".card") && currentFocus.closest("#main-content")) {
- // if (direction === "left" && currentFocus?.matches?.(".card, .category-tile") && currentFocus.closest("#main-content")) {
-  //  const group = currentFocus.closest(".row-scroll, .grid-cards, .category-grid, .canais-grid, .pluto-scroller");
-    //const rect = currentFocus.getBoundingClientRect();
-   // const hasLeftNeighbor = group && Array.from(group.querySelectorAll("[data-focusable]"))
-   //   .some(el => el !== currentFocus && isVisible(el) && (() => {
-     //   const r = el.getBoundingClientRect();
-     //   return r.right <= rect.left + 12 && r.bottom > rect.top + 20 && r.top < rect.bottom - 20;
-   //   })());
-
-    // Seta ESQUERDA sem nenhum vizinho à esquerda: vai para o menu lateral.
+  // Seta ESQUERDA sem nenhum vizinho à esquerda: vai para o menu lateral.
   // Vale para qualquer tela dentro do #main-content (cards, categorias, busca, teclado...).
   if (direction === "left" && currentFocus?.closest?.("#main-content")) {
     const page = document.querySelector(".nav-item.active")?.dataset.page;
@@ -242,20 +232,15 @@ function findNearest(direction) {
       document.querySelector(".sidebar-nav .nav-item");
     if (nav && isVisible(nav)) return nav;
   }
-  
-    if (group && !hasLeftNeighbor) {
-      const nav = document.querySelector(`.nav-item[data-page="${document.querySelector(".nav-item.active")?.dataset.page || "home"}"]`);
-      if (nav && isVisible(nav)) return nav;
-    }
-  }
 
+  // Seta DIREITA no menu: volta ao último item do conteúdo.
   if (direction === "right" && currentFocus?.closest?.(".sidebar-nav")) {
     if (lastMainContentFocus?.isConnected && isVisible(lastMainContentFocus)) return lastMainContentFocus;
     const main = document.querySelector("#main-content");
     const first = main?.querySelector(".card[data-focusable], .category-tile[data-focusable], .episode[data-focusable], .btn[data-focusable], #hero[data-focusable]");
     if (first && isVisible(first)) return first;
   }
-  
+
   return null;
 }
 
