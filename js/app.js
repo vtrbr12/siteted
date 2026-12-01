@@ -282,6 +282,7 @@ function openMain() {
    ========================================= */
 function navigate(page) {
   clearInterval(state.carouselTimer);
+  $("screen-main")?.classList.remove("detail-mode"); // volta o menu lateral
   state.previousPage = state.page;
   state.page = page;
   setNav(page);
@@ -916,6 +917,7 @@ async function openDetail(item) {
   const main = $("main-content");
   clearInterval(state.carouselTimer);
   state.previousPage = state.page;
+  $("screen-main")?.classList.add("detail-mode"); // tela exclusiva: sem menu lateral
   main.innerHTML = loader();
   let d = item;
   try {
@@ -1304,6 +1306,10 @@ function handleBack() {
   }
   if ($("screen-canal")?.classList.contains("active")) {
     closeCanal();
+    return;
+  }
+  if ($("screen-main")?.classList.contains("detail-mode")) {
+    navigate(state.previousPage || state.page || "home");
     return;
   }
   if ($("screen-main")?.classList.contains("active") && state.page !== "home") {
