@@ -464,12 +464,14 @@ function swapHeroBg(cssUrl) {
   if (!layers[0] || !layers[1]) return;
   const token = ++heroSwapToken;
   const urlOnly = cssUrl.slice(5, -2);
+  let portrait = false;
   const apply = () => {
     if (token !== heroSwapToken) return; // chegou outra troca na frente
     const cur = layers.find(l => l.classList.contains("ativo"));
     const next = layers.find(l => l !== cur) || layers[0];
     clearTimeout(next._t);
     next.classList.remove("ativo", "saindo");
+    next.classList.toggle("poster", portrait); // imagem vertical: mostra inteira, sem cortar
     next.style.backgroundImage = cssUrl;
     void next.offsetWidth; // reinicia o zoom da camada que vai entrar
     next.classList.add("ativo");
@@ -482,7 +484,12 @@ function swapHeroBg(cssUrl) {
   };
   // pré-carrega a imagem para o fade não mostrar um fundo vazio
   const pre = new Image();
-  pre.onload = pre.onerror = apply;
+  pre.onload = () => {
+    // Backdrop de verdade é horizontal (16:9). Se vier vertical (pôster), não usa cover.
+    portrait = pre.naturalHeight > pre.naturalWidth;
+    apply();
+  };
+  pre.onerror = apply;
   pre.src = urlOnly;
 }
 
