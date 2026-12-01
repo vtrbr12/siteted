@@ -1308,3 +1308,41 @@ input {
   .player-ui { padding: 3vh 4vw 4vh; }
   .player-screen .player-title { font-size: clamp(30px, 2.5vw, 46px); }
 }
+/* =========================================
+   PRETO PURO (remove o aspecto cinza)
+   Para desfazer, apague este bloco.
+   ========================================= */
+:root {
+  --bg: #000;
+  --surface: #000;
+  --surface2: #060607;
+}
+
+/* menu aberto: preto puro que some para a direita */
+.sidebar.is-open,
+.sidebar:hover,
+.sidebar:focus-within {
+  background: linear-gradient(90deg, #000 0%, rgba(0,0,0,.92) 65%, rgba(0,0,0,0) 100%) !important;
+}
+
+/* faixa do carrossel: sem fundo cinza, só a borda fina */
+.row-scroll {
+  background: #000;
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+/* cards: fundo preto sem o vidro que clareia */
+.row-scroll .card,
+.grid-cards .card,
+.episode,
+.pluto-channel-card {
+  background: #000;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* hero com a borda um pouco mais discreta */
+.hero {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #000;
+}
