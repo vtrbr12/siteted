@@ -1544,3 +1544,16 @@ input {
 
 .cfg-page::-webkit-scrollbar { display: none; }
 .cfg-page { scrollbar-width: none; }
+
+/* =========================================
+   FOCO NOS CARDS DE CONFIGURAÇÕES + MARGEM DE ROLAGEM
+   Para desfazer, apague este bloco.
+   ========================================= */
+.cfg-card.focused,
+.cfg-card:focus {
+  outline: none;
+  border-color: transparent;
+  box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255, 255, 255, 0.25);
+}
+
+[data-focusable] { scroll-margin: 80px; }
