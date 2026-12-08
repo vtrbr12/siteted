@@ -1,165 +1,46 @@
-vc vai ajutar meu app pra tv, fiz umas melhorias no backend ai vai ser nece ssario mexer no app
-
-na home do app ja tem algumas seções
-
-como:
-
-em alta
-filmes
-series
-
-agr vou te passar as novas seções que quero na home eo enderpoint q vai chamar
-
-novos filmes
-
-home/filmes-novos
-
-novidades
-
-home /novidades
-
-top10 series e filmes
-
-home/top10
-
-netflix
-
-/home/netflix
-
-esses abaixo tbm
-
-prime video
-
-/home/prime-video
-
-/home/hbo-max
-/home/disney
-/home/apple-tv
-/home/paramount
-/home/hulu
-/home/recentMovies
-/home/recentSeries
-/home/popularMovies
-/home/popularSeries
-
-la no menu lateral existe as categorias, crie mais uma categoria la no menu la     
-pode se chamar 
-
-stream
-
-
-quando abri vai ser tipo a tela com os cards de categoria, mas vai ser as logos q to mandando
-
-pra cada logo quando clicar em cima chama seu enderpoint e fica estilo a tela de alguma categoria escolhida
-
-/stream/netflix
-
-/stream/prime-video
-
-/stream/hbo-max
-
-/stream/disney
-
-/stream/apple-tv
-
-/stream/paramount
-
-/stream/hulu
-
-tbm adicione duas novas categorias 
-
-/genero/dorama
-
-/genero/sci-fi-fantasy
-
-na tela de categorias, e deixe bonito, os cards ate q ta bonito, mas da pra melhorar, sla colocando icones sla
-
-ai como agr adicionei uma nova fonte so padronixar certinho, vem os cards, todoas as info, capa dos ep etc
-
-mandei o json de como pode vir
-
-os detalhes de um filme pode chamar a mesma rota
-
-usa ess url
-
-  "url": "https://megafilmes.pt.eu.org/serie/233833/",
-
-faz assim
-
-
-https://api.tedflix.site/detalhe/v1/https://megafilmes.pt.eu.org/serie/124364/
-
-
-ai vem o json da serie formatada ja com todas as info os ep e player
-
-quando a pessoa clicar num ep geralmente chama o enderponit do play ai vai chamar esse
-
-enderpoint de detalhes
-/detalhe/v1/
-
-o video
-
-/play/v3/
-
-o video com proxy ja vem nesse campo, ai a tv pega e reproduz
-
-
- "url": 
-
-é isso
-
-te mando esse prompt final pra vc entender
-
-Prompt final para atualizar o app de TV
-
-Atualize o aplicativo para TV usando o backend Node.js/Express já existente. O app deve manter as telas atuais e adicionar as novas seções, categorias, streamings, detalhes e reprodução de vídeos.
-
-Não misture fontes indevidamente. Cada endpoint deve ser chamado conforme sua finalidade:
-
-/home/*: seções da home;
-
-/genero/*: categorias;
-
-/stream/*: catálogos por plataforma;
-
-/detalhe/v1/: detalhes de filmes e séries;
-
-/play/v3/: reprodução dos players Megafilmes.
-
-1. Home
-
-A home já possui as seções:
-
+Prompt final — Atualização do app TEDFLIX para TV
+Atualize o aplicativo de TV usando o ZIP do app anterior enviado como base.
+Regra mais importante
+Não recrie a interface do zero.
+O ZIP enviado anteriormente contém a versão visual que estava bonita e funcionando. Preserve o máximo possível:
+layout;
+identidade visual;
+cores;
+menu lateral;
+navegação por controle remoto;
+cards;
+telas de catálogo;
+tela de detalhes;
+tela de perfis;
+player;
+animações;
+espaçamentos;
+responsividade para TV.
+A versão atual ficou visualmente pior e voltou a parecer uma versão inicial. Portanto, use o app anterior como referência principal e faça apenas as alterações necessárias. Não substitua a interface por uma página simples ou por um layout genérico.
+Antes de editar, analise o código existente e entenda como a navegação, o foco e os overlays funcionam.
+1. Backend utilizado
+O app deve continuar usando o backend existente:
+text
+https://api.tedflix.site
+Não alterar o servidor de catálogo neste trabalho.
+O app deve chamar os endpoints do backend, respeitando suas finalidades. Não criar URLs externas manualmente quando o backend já devolver uma URL pronta.
+Todas as chamadas devem possuir:
+estado de carregamento;
+tratamento de erro;
+tratamento para resposta vazia;
+timeout;
+botão ou ação para tentar novamente;
+proteção para que uma seção com erro não derrube a tela inteira.
+2. Home
+Manter as seções que já existem na home:
 Em alta;
-
 Filmes;
-
 Séries.
-
-Mantenha essas seções e adicione:
-
-Filmes novos
-
+Adicionar as seguintes seções:
 text
-
 /home/filmes-novos
-
-Novidades
-
-text
-
 /home/novidades
-
-Top 10 de filmes e séries
-
-text
-
 /home/top10
-
-Plataformas
-
-text
-
 /home/netflix
 /home/prime-video
 /home/hbo-max
@@ -167,112 +48,99 @@ text
 /home/apple-tv
 /home/paramount
 /home/hulu
-
-Conteúdos recentes
-
-text
-
 /home/recentMovies
 /home/recentSeries
-
-Conteúdos populares
-
-text
-
 /home/popularMovies
 /home/popularSeries
-
-Cada endpoint deve gerar uma seção horizontal de cards na home.
-
-Os cards devem utilizar os dados recebidos no JSON, como:
-
+Cada endpoint deve aparecer como uma seção horizontal de cards na home.
+A home deve continuar bonita e organizada. Não exibir todas as seções de maneira desordenada. Manter o padrão visual das fileiras já existentes.
+Se uma seção falhar ou retornar vazia:
+não travar a home;
+ocultar a seção ou mostrar um estado vazio discreto;
+permitir que as outras seções continuem funcionando.
+3. Compatibilidade dos cards
+Os cards precisam aceitar diferentes formatos de JSON.
+Título:
 text
-
 title
 name
+titulo
+Imagem:
+text
 poster
 poster_path
+poster_url
 image
 cover
+thumb
+capa
+Imagem de fundo:
+text
 backdrop
-year
-type
+backdrop_path
+backdrop_url
+background
+banner
+URL de detalhes:
+text
 url
+detailUrl
+link
+href
+Tipo:
+text
+type
+mediaType
+contentType
+category
+Informações adicionais, quando existirem:
+text
+year
+release_date
+rating
+vote_average
+imdb
+quality
+audio_type
+audio
 source
-
-O app deve aceitar nomes alternativos para os campos:
-
+Quando não houver imagem, utilizar um placeholder visual padrão.
+O card deve guardar a URL recebida pelo backend para abrir os detalhes. Não gerar outra URL por conta própria.
+4. Menu lateral
+Manter o menu lateral atual e sua aparência.
+A nova estrutura deve conter somente uma nova opção principal chamada:
 text
-
-título: title ou name
-imagem: poster, poster_path, image ou cover
-fundo: backdrop ou background
-URL: url, detailUrl ou link
-tipo: type, mediaType ou category
-
-Se uma seção retornar erro ou vier vazia, o app não deve travar. Apenas oculte a seção ou mostre um estado vazio.
-
-2. Menu lateral
-
-O menu lateral deve ficar organizado desta forma:
-
-text
-
-Menu lateral
-├── Em alta
-├── Filmes
-├── Séries
-├── Categorias
-└── Stream
-
-Adicionar apenas uma nova opção principal chamada:
-
-text
-
 Stream
-
-Não coloque “Dorama” nem “Ficção científica e fantasia” diretamente como opções principais do menu lateral.
-
-3. Tela Stream
-
-Ao clicar em Stream, abrir uma tela semelhante à tela de categorias, mas mostrando cards com as logos das plataformas.
-
-Plataformas:
-
+Não colocar estas opções diretamente no menu lateral:
+Dorama;
+Ficção científica e fantasia.
+Essas duas opções devem ficar dentro da tela de Categorias.
+O menu deve continuar funcionando com:
+setas do controle remoto;
+Enter/OK;
+botão Voltar;
+foco visual;
+memória de foco;
+navegação sem mouse.
+5. Tela Stream
+Ao selecionar Stream no menu, abrir uma tela própria, separada da tela de Categorias.
+A tela deve exibir cards bonitos com as logos das plataformas:
 Netflix;
-
 Prime Video;
-
 HBO Max;
-
 Disney;
-
 Apple TV;
-
 Paramount;
-
 Hulu.
-
 Cada card deve conter:
-
-Logo;
-
-Nome da plataforma;
-
-Visual bonito;
-
-Estado de foco;
-
-Animação leve;
-
-Navegação por controle remoto;
-
-Suporte a foco por setas.
-
-Ao selecionar uma plataforma, chamar o endpoint correspondente:
-
+logo;
+nome da plataforma;
+visual consistente com o app;
+estado de foco;
+animação leve;
+navegação por setas.
+Ao selecionar uma plataforma, chamar:
 text
-
 /stream/netflix
 /stream/prime-video
 /stream/hbo-max
@@ -280,247 +148,105 @@ text
 /stream/apple-tv
 /stream/paramount
 /stream/hulu
-
-Exemplo:
-
-text
-
-/stream/netflix
-
-A tela da plataforma deve exibir os conteúdos retornados em cards, como uma tela normal de categoria.
-
-Os endpoints podem retornar estruturas semelhantes a:
-
+A tela de resultados da plataforma deve utilizar o mesmo padrão visual das telas de categoria, com cards, foco e paginação quando necessário.
+Exemplo de resposta:
 JSON
-
 {
   "items": [],
   "total": 407,
+  "page": 1,
   "totalPages": 9,
   "fetchedPages": 9,
   "network": "netflix",
   "networkName": "Netflix"
 }
-
-O app deve utilizar items para renderizar os cards e respeitar total, page, totalPages e fetchedPages quando existirem.
-
-Não crie URLs externas manualmente. Use as URLs retornadas pelo backend.
-
-4. Categorias
-
-As categorias devem continuar na área própria de categorias.
-
+Usar o campo items para renderizar os cards e respeitar:
+text
+total
+page
+totalPages
+fetchedPages
+Não misturar a tela Stream com a tela de Categorias.
+6. Categorias
+Manter todas as categorias atuais funcionando.
 Adicionar:
-
+text
 Dorama
-
-Texto exibido:
-
+Endpoint: /genero/dorama
 text
-
-Dorama
-
-Endpoint:
-
-text
-
-/genero/dorama
-
 Ficção científica e fantasia
-
-Texto exibido:
-
-text
-
-Ficção científica e fantasia
-
-Endpoint real:
-
-text
-
-/genero/sci-fi-fantasy
-
-Essas duas opções devem aparecer junto das outras categorias, e não dentro de Stream.
-
-As categorias existentes continuam funcionando, incluindo:
-
-text
-
-/genero/acao
-/genero/animacao
-/genero/aventura
-/genero/comedia
-/genero/crime
-/genero/documentario
-/genero/dorama
-/genero/drama
-/genero/familia
-/genero/fantasia
-/genero/faroeste
-/genero/ficcao-cientifica
-/genero/guerra
-/genero/historia
-/genero/kids
-/genero/misterio
-/genero/musica
-/genero/nacionais
-/genero/policial
-/genero/reality
-/genero/romance
-/genero/sci-fi-fantasy
-/genero/suspense
-/genero/terror
-
-A tela de categorias deve manter os cards atuais, mas pode ser melhorada com:
-
-Ícones;
-
-Cores por categoria;
-
-Estados de foco;
-
-Animações suaves;
-
-Melhor espaçamento;
-
-Layout adequado para TV;
-
-Navegação por controle remoto;
-
-Destaque visual para o item selecionado.
-
-5. Cards
-
-Todos os cards devem ser compatíveis com filmes, séries, episódios e conteúdos de streaming.
-
-Exibir, quando disponível:
-
-Capa;
-
-Título;
-
-Ano;
-
-Tipo;
-
-Nota;
-
-Qualidade;
-
-Fonte;
-
-Indicador de áudio;
-
-Estado de foco.
-
-Se não houver imagem, utilizar um placeholder padrão.
-
-O card deve guardar a URL original retornada pelo backend para abrir a tela de detalhes.
-
-6. Tela universal de detalhes
-
-Ao selecionar um filme ou série, usar a URL retornada no item.
-
+Endpoint: /genero/sci-fi-fantasy
+Essas duas opções devem aparecer junto das demais categorias, nunca como opções principais do menu lateral e nunca dentro da tela Stream.
+As categorias devem continuar navegáveis pelo controle remoto.
+É permitido melhorar discretamente:
+ícones;
+cores;
+espaçamento;
+foco;
+animações;
+organização dos cards.
+Não descaracterizar a aparência bonita do app anterior.
+7. Tela universal de detalhes
+Ao selecionar qualquer card, usar a URL recebida no item.
 Exemplo:
-
 JSON
-
 {
   "url": "https://megafilmes.pt.eu.org/serie/233833/"
 }
-
-O app deve chamar:
-
+Chamar:
 text
-
 /detalhe/v1/${encodeURIComponent(item.url)}
-
 Exemplo:
-
 text
-
 /detalhe/v1/https%3A%2F%2Fmegafilmes.pt.eu.org%2Fserie%2F233833%2F
-
-A tela de detalhes deve funcionar para filmes e séries e exibir, quando disponível:
-
-Capa;
-
-Imagem de fundo;
-
-Título;
-
-Título original;
-
-Sinopse;
-
-Ano;
-
-Nota;
-
-Gêneros;
-
-Duração;
-
-País;
-
-Trailer;
-
-Temporadas;
-
-Episódios;
-
-Capa dos episódios;
-
-Players;
-
-Conteúdos recomendados.
-
-O app não deve montar informações por conta própria. Deve utilizar os dados recebidos do JSON de /detalhe/v1/.
-
-7. Filmes
-
-Para filmes, mostrar as informações e os players disponíveis.
-
-Exibir um botão:
-
+A tela de detalhes deve funcionar para filmes e séries.
+Exibir, quando disponível:
+capa;
+imagem de fundo;
+título;
+título original;
+sinopse;
+ano;
+nota;
+gêneros;
+duração;
+país;
+trailer;
+temporadas;
+episódios;
+capa dos episódios;
+qualidade;
+áudio;
+players;
+conteúdos recomendados.
+Não inventar informações. Utilizar os dados retornados pelo JSON do backend.
+Não misturar fontes diferentes dentro de um mesmo card sem indicar a origem.
+8. Filmes
+Para filmes:
+exibir todas as informações recebidas;
+exibir capa e fundo;
+exibir sinopse e metadados;
+exibir os players disponíveis;
+mostrar botão Assistir ou opções de áudio/qualidade.
+Quando o player for da fonte Megafilmes, usar exclusivamente:
 text
-
-Assistir
-
-ou uma lista de opções de áudio e qualidade.
-
-Ao selecionar o player, chamar o /play/v3/ quando o player for da fonte Megafilmes.
-
-8. Séries
-
-Para séries, apresentar:
-
-Informações da série;
-
-Lista de temporadas;
-
-Lista de episódios da temporada selecionada;
-
-Capa de cada episódio;
-
-Título do episódio;
-
-Número da temporada;
-
-Número do episódio;
-
-Sinopse;
-
-Qualidade;
-
-Tipo de áudio;
-
-Players disponíveis.
-
-Fluxo:
-
+/play/v3/
+Não usar /play/v1 nem /play/v2 nesse fluxo.
+9. Séries
+Para séries, exibir:
+informações da série;
+temporadas;
+episódios da temporada selecionada;
+capa de cada episódio;
+título;
+número da temporada;
+número do episódio;
+sinopse;
+qualidade;
+tipo de áudio;
+players disponíveis.
+Fluxo esperado:
 text
-
 Selecionar série
 ↓
 /detalhe/v1/<URL_DA_SERIE>
@@ -533,44 +259,29 @@ Exibir episódios
 ↓
 Selecionar episódio
 ↓
-Obter player do episódio
+Obter player retornado pelo backend
 ↓
 /play/v3/<PLAYER>
 ↓
 Reproduzir response.url
-
-9. Player v3
-
-O /play/v3/ é exclusivo para players da fonte Megafilmes.
-
-Não usar lógica do /play/v1 ou /play/v2 no fluxo do v3.
-
-Um episódio pode conter mais de um player, por exemplo:
-
+A capa da série deve ser diferente da capa dos episódios quando o JSON fornecer ambas.
+10. Player v3
+O /play/v3/ é exclusivo para os players da fonte Megafilmes.
+Não reutilizar a lógica do /play/v1 ou /play/v2 nesse fluxo.
+Um episódio pode retornar uma string com vários players, por exemplo:
 text
-
-https://byseqekaho.com/e/l47hyqcrcjp8/
-https://hlswish.com/e/inc4ftj5udgg/
-https://novelasonline.eu.org/#e9xxd
-
-O backend tenta os players em sequência até encontrar um funcional.
-
-O app deve enviar ao /play/v3/ exatamente o player ou a string de players retornada pelo backend. Não deve:
-
-Reescrever a URL;
-
-Testar os players diretamente;
-
-Criar URL manual;
-
-Ignorar a URL retornada pelo detalhe;
-
-Usar selectedUrl se já existir url.
-
-A resposta esperada é semelhante a:
-
+https://byseqekaho.com/e/l47hyqcrcjp8/https://hlswish.com/e/inc4ftj5udgg/https://novelasonline.eu.org/#e9xxd
+O app deve enviar para o backend exatamente a string ou o player retornado pelo detalhe.
+O app não deve:
+reescrever a URL;
+separar e testar os players diretamente;
+criar URLs manuais;
+ignorar a URL retornada pelo detalhe;
+usar selectedUrl quando já existir url;
+chamar /play/v1;
+chamar /play/v2.
+A resposta esperada do backend é semelhante a:
 JSON
-
 {
   "success": true,
   "url": "https://api.tedflix.site/play/v3?proxy=1&u=...",
@@ -585,131 +296,136 @@ JSON
     }
   ]
 }
-
 O app deve usar:
-
 text
-
 response.url
-
-Essa URL já é a URL final do proxy HLS.
-
-10. Reprodução na TV
-
+Essa é a URL final do proxy HLS.
+Nunca exibir o JSON como se fosse vídeo.
+11. Reprodução na TV
 Quando a resposta for:
-
 JSON
-
 {
   "success": true,
   "format": "hls",
   "url": "..."
 }
-
-abrir o player usando:
-
+Reproduzir usando exatamente:
 text
-
 response.url
-
-O player deve tratar essa URL como uma playlist HLS.
-
-Implementar:
-
-Tela de carregamento;
-
-Tratamento de erro;
-
-Botão de tentar novamente;
-
-Exibição de qualidade;
-
-Exibição de áudio dublado ou legendado, quando disponível;
-
-Compatibilidade com controle remoto;
-
-Retorno para a tela de detalhes;
-
-Não exibir o JSON como vídeo;
-
-Não usar a URL original do player quando houver uma URL final em response.url.
-
-11. Fluxo completo de um conteúdo
-
-text
-
-Seção da home, categoria ou Stream
-↓
-Card selecionado
-↓
-item.url
-↓
-/detalhe/v1/${encodeURIComponent(item.url)}
-↓
-Tela de detalhes
-↓
-Filme, temporada ou episódio selecionado
-↓
-URL do player recebida no JSON
-↓
-/play/v3/<PLAYER>
-↓
-response.url
-↓
-Player HLS da TV
-
-12. Regras finais
-
-Stream é uma opção própria do menu lateral.
-
-As logos das plataformas ficam dentro da tela Stream.
-
-Netflix, Prime Video, HBO Max, Disney, Apple TV, Paramount e Hulu usam /stream/*.
-
-Dorama e Ficção científica e fantasia ficam junto das demais categorias.
-
-Dorama usa /genero/dorama.
-
-Ficção científica e fantasia usa /genero/sci-fi-fantasy.
-
-A home usa os endpoints /home/*.
-
-Detalhes usam /detalhe/v1/.
-
-Reprodução Megafilmes usa /play/v3/.
-
-Não misturar a tela Stream com a tela de categorias.
-
-Não juntar fontes diferentes dentro de um mesmo card sem indicar a origem.
-
-O app deve ser responsivo para TV e totalmente navegável pelo controle remoto.
-
-Todos os endpoints devem ter tratamento de carregamento, erro e resposta vazia.
-
-te mandei o zip do app, prra vc dar o update, certifique se que vc nao vao estragar a interface, vai testar tudo e me devolver o zip final
-
-
-vc pode testar a api e testar as respostas, testar o video e tudo
-O app precisa renovar o token antes das requisições autenticadas. No Firebase Client SDK, normalmente é usado:
-
-JavaScript
-
-const token = await currentUser.getIdToken(true);
-
-E depois:
-
-http
-
-Authorization: Bearer TOKEN_ATUALIZADO
-
-No servidor, também devemos responder claramente:
-
+O player deve:
+tratar a URL como playlist HLS;
+funcionar em navegador e Smart TV;
+utilizar HLS.js quando necessário;
+utilizar reprodução nativa quando a TV suportar HLS;
+exibir tela de carregamento;
+exibir erro amigável;
+permitir tentar novamente;
+exibir qualidade quando disponível;
+exibir áudio dublado ou legendado quando disponível;
+funcionar com controle remoto;
+permitir voltar para os detalhes;
+avançar automaticamente para o próximo episódio quando aplicável;
+salvar o progresso quando o usuário estiver autenticado.
+Não alterar ou quebrar o fluxo de players antigos que não pertençam ao fluxo Megafilmes v3.
+12. Autenticação e renovação de token
+O app deve renovar o token antes de chamadas autenticadas quando necessário.
+Quando o backend retornar:
 JSON
-
 {
   "success": false,
   "error": "TOKEN_EXPIRED",
   "message": "Sessão expirada. Faça login novamente."
 }
-
-O app, ao receber 401 com TOKEN_EXPIRED, deve renovar o token ou enviar o usuário novamente para a tela de login.
+O app deve:
+tentar renovar o token;
+repetir a requisição uma única vez;
+se a renovação falhar, limpar a sessão;
+encaminhar o usuário para o login;
+não entrar em loop infinito.
+Enviar o token atualizado no header:
+http
+Authorization: Bearer TOKEN_ATUALIZADO
+Não expor tokens em logs, telas ou mensagens de erro.
+13. Navegação pelo controle remoto
+Preservar e testar:
+seta para cima;
+seta para baixo;
+seta para esquerda;
+seta para direita;
+Enter/OK;
+Voltar;
+Play/Pause;
+avanço;
+retrocesso;
+Stop, quando suportado.
+Cada tela deve possuir foco inicial correto.
+O foco não pode:
+desaparecer;
+ficar preso em uma imagem;
+entrar no iframe;
+pular para elementos invisíveis;
+travar após abrir um overlay;
+perder a posição ao voltar.
+14. Testes obrigatórios
+Antes de entregar o ZIP final, testar o app e a API.
+Testar pelo menos:
+text
+/home/filmes-novos
+/home/novidades
+/home/top10
+/home/netflix
+/home/prime-video
+/home/hbo-max
+/home/disney
+/home/apple-tv
+/home/paramount
+/home/hulu
+/home/recentMovies
+/home/recentSeries
+/home/popularMovies
+/home/popularSeries
+/stream/netflix
+/genero/dorama
+/genero/sci-fi-fantasy
+Testar também:
+busca;
+abertura de filme;
+abertura de série;
+detalhes;
+temporadas;
+episódios;
+capa dos episódios;
+chamada do /play/v3/;
+reprodução de uma resposta HLS real;
+retorno da tela do player;
+favoritos;
+histórico;
+renovação de token;
+logout;
+navegação com setas;
+respostas vazias;
+respostas com erro;
+imagens ausentes;
+build de produção.
+Executar:
+Bash
+npm install
+npm run build
+Corrigir todos os erros de TypeScript e build antes da entrega.
+Também testar visualmente as telas principais:
+login;
+perfis;
+home;
+menu lateral;
+Stream;
+Categorias;
+tela de plataforma;
+detalhes de filme;
+detalhes de série;
+player;
+busca;
+Minha lista;
+Ao vivo.
+15. Entrega
+Entregar um ZIP final contendo:
+código-fonte atualizado;
