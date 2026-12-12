@@ -1,0 +1,95 @@
+SERVERHUB — PALETA DE CORES
+===========================
+
+Direção geral: tema escuro é o padrão; tema claro é opcional.
+Fundos neutros levemente azulados, bordas discretas, sem brilhos ou gradientes exagerados.
+Cada cor tem um papel fixo: verde = online, vermelho = erro, amarelo = alerta, azul = ação/informação.
+
+
+1. TEMA ESCURO (PADRÃO)
+-----------------------
+Fundo principal ........ #0D0F12  Fundo da janela inteira.
+Barra lateral .......... #111318  Menu de navegação à esquerda.
+Superfície (cards) ..... #171A21  Cards, painéis, modais, menus.
+Superfície 2 ........... #1F242D  Hover, cabeçalho de tabela, item selecionado.
+Campos de texto ........ #15181F  Inputs, busca, seletores.
+Borda .................. branco a 8% de opacidade (~#262B35). Divisórias e contornos.
+Borda de input ......... branco a 12% de opacidade.
+
+Texto principal ........ #EDEEF0  Títulos, nomes, dados importantes.
+Texto secundário ....... #9CA3AF  Rótulos, descrições, portas, tempo ativo.
+Texto apagado .......... #5B6270  Placeholder, itens desativados.
+
+Azul de ação ........... #3B82F6  Botões principais, aba ativa, links, anel de foco.
+Azul de ação (hover) ... #2563EB
+Texto sobre o azul ..... #FFFFFF
+
+
+2. CORES DE STATUS
+------------------
+Status        Cor       Fundo do selo (12%)   Quando usar
+Online        #22C55E   #132B1F               Servidor rodando, teste OK, sucesso.
+Alerta        #EAB308   #2B2613               CPU/RAM acima de 80%, reiniciando, aviso.
+Erro          #EF4444   #2B1515               Crash, porta em conflito, falha.
+Iniciando     #0EA5E9   ciano a 12%           Instalando dependências, compilando, iniciando.
+Parado        #64748B   cinza a 12%           Desligado de propósito.
+
+Regra: o selo de status usa a cor no texto/ponto e a mesma cor a 12% como fundo.
+
+
+3. TERMINAL E LOGS
+------------------
+Fundo do terminal ...... #0A0C0E
+Saída normal ........... #E2E8F0
+Saída de erro .......... #F87171
+Horário / metadados .... #4B5563
+Comando digitado ....... #60A5FA
+Aviso no log ........... #EAB308
+Sucesso no log ......... #22C55E
+
+
+4. GRÁFICOS DE RECURSOS
+-----------------------
+CPU .................... #3B82F6  (azul)
+Memória RAM ............ #8B5CF6  (roxo)
+Disco .................. #10B981  (verde esmeralda)
+Rede — download ........ #06B6D4  (ciano)
+Rede — upload .......... #F59E0B  (âmbar)
+
+
+5. TEMA CLARO (OPCIONAL)
+------------------------
+Fundo principal ........ #F8FAFC
+Barra lateral .......... #F1F5F9
+Superfície (cards) ..... #FFFFFF
+Superfície 2 ........... #F1F5F9
+Borda .................. #E2E8F0
+Texto principal ........ #0F172A
+Texto secundário ....... #64748B
+Azul de ação ........... #2563EB
+Texto sobre o azul ..... #FFFFFF
+Online / Alerta / Erro . #16A34A / #CA8A04 / #DC2626
+
+
+6. TIPOGRAFIA E FORMA
+---------------------
+Fonte da interface ..... Inter
+Fonte de código/logs ... JetBrains Mono
+Cantos arredondados .... 8px (botões e cards), 6px (inputs e selos)
+
+
+7. NOMES DOS TOKENS NO CÓDIGO (src/styles.css)
+----------------------------------------------
+background ........ fundo principal
+sidebar ........... barra lateral
+card / surface .... superfície
+surface-2 ......... superfície 2
+foreground ........ texto principal
+muted-foreground .. texto secundário
+primary ........... azul de ação
+success ........... online
+warning ........... alerta
+destructive ....... erro
+info .............. informação
+border ............ borda
+chart-1 a chart-5 . cores dos gráficos
